@@ -2,6 +2,19 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.0-beta.1] - 2026-12-06
+
+### 新增
+
+- 新增 [关键联系人查找方法](references/contact-discovery.md) 四层漏斗 SOP：官网与地图深挖、LinkedIn/Facebook Google X-Ray（含 AI 短词拆分写法与浏览器完整布尔模板、公司名变体、多角色职位词库）、全网 `"@域名"` 与 PDF 公开邮箱反查、邮箱规律备注与人工补查/验邮指引。
+- 数据结构与校验脚本新增必填 `contact_check`（强制记录官网、社媒 X-Ray、公开邮箱反查三类必查渠道的查询词与结果，防止找人环节偷懒）。
+- `contacts` 与 `public-contacts.csv` 新增 `social_url`（领英/Facebook 主页）与 `status` 列，仅查到社媒主页的关键负责人也可规范入表。
+- 报告「联系人与决策链」节新增联系人检索留痕表、企业邮箱规律备注（如有，仅供人工验证）与可直接复制的 Google X-Ray 搜索词。
+
+### 变更
+
+- 保持正式联系方式表绝不收录猜测邮箱的底线，仅在观察到公开员工企业邮箱样本时允许在备注区提示规律供人工验证。
+
 ## [1.0.0] - 2026-12-06
 
 ### 新增

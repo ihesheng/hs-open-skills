@@ -38,6 +38,30 @@
     "china_origin": "unknown",
     "suppliers": []
   },
+  "contact_check": {
+    "sources": [
+      {
+        "channel": "website",
+        "query": "",
+        "result": "no_hit",
+        "notes": ""
+      },
+      {
+        "channel": "linkedin_xray",
+        "query": "",
+        "result": "no_hit",
+        "notes": ""
+      },
+      {
+        "channel": "domain_email_dork",
+        "query": "",
+        "result": "no_hit",
+        "notes": ""
+      }
+    ],
+    "observed_email_pattern": "",
+    "manual_queries": []
+  },
   "decision_chain": [],
   "claims": [
     {
