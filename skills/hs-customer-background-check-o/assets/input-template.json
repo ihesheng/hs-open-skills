@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "mode": "prospect",
+  "analysis_date": "YYYY-MM-DD",
+  "subject": {
+    "company_name": "",
+    "aliases": [],
+    "country": "",
+    "website": "",
+    "registration_id": "",
+    "inquiry_contact": "",
+    "inquiry_email": ""
+  },
+  "inquiry_facts": [],
+  "summary": {
+    "grade": "B",
+    "grade_reason": "",
+    "key_evidence": "",
+    "biggest_gap": "",
+    "next_actions": [""]
+  },
+  "business": {
+    "actual_business": "",
+    "customer_role": "",
+    "match_points": [],
+    "gaps": []
+  },
+  "import_check": {
+    "sources": [
+      {
+        "name": "",
+        "url": "",
+        "result": "no_hit",
+        "coverage": ""
+      }
+    ],
+    "finding": "",
+    "china_origin": "unknown",
+    "suppliers": []
+  },
+  "decision_chain": [],
+  "claims": [
+    {
+      "topic": "",
+      "statement": "",
+      "status": "verified",
+      "source_title": "",
+      "source_url": "",
+      "checked_at": "YYYY-MM-DD"
+    }
+  ],
+  "contacts": [],
+  "risk_flags": [],
+  "unknowns": [],
+  "first_contact": {
+    "goal": "",
+    "usable_facts": [],
+    "avoid": []
+  }
+}

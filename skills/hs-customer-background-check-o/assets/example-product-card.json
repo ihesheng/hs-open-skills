@@ -1,0 +1,23 @@
+{
+  "product": {
+    "name": "8厘米手绘吹制玻璃圣诞老人挂件",
+    "specs": ["高约8厘米"],
+    "process": ["模具吹制", "内壁镀银", "手工上色", "手工亮粉"],
+    "customization": ["造型", "颜色", "吊牌", "礼盒"],
+    "moq": "每个设计600件",
+    "lead_time": "样品确认后75天",
+    "certifications": []
+  },
+  "not_provided": ["测试报告", "主要客户", "专利授权", "历史出口数据"],
+  "ideal_customers": {
+    "markets": ["美国"],
+    "customer_types": ["圣诞装饰品牌", "进口商", "季节性礼品批发商"],
+    "exclude": ["普通零售店", "只卖塑料装饰品的公司"]
+  },
+  "risk_policy": {
+    "acceptable_payment_terms": [],
+    "unacceptable_payment_terms": [],
+    "must_verify": ["是否向外部工厂采购", "供应商准入要求", "测试标准", "采购和新品开发周期"],
+    "restricted_countries": []
+  }
+}

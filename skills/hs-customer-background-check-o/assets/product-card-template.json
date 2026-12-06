@@ -1,0 +1,23 @@
+{
+  "product": {
+    "name": "",
+    "specs": [],
+    "process": [],
+    "customization": [],
+    "moq": "",
+    "lead_time": "",
+    "certifications": []
+  },
+  "not_provided": [],
+  "ideal_customers": {
+    "markets": [],
+    "customer_types": [],
+    "exclude": []
+  },
+  "risk_policy": {
+    "acceptable_payment_terms": [],
+    "unacceptable_payment_terms": [],
+    "must_verify": [],
+    "restricted_countries": []
+  }
+}

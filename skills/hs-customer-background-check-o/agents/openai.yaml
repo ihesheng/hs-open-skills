@@ -1,0 +1,6 @@
+interface:
+  display_name: "客户背景调查"
+  short_description: "核实客户主体、产品匹配、进口记录和风险，给出开发优先级"
+  default_prompt: "使用 $hs-customer-background-check-o 对这家公司做背景调查；首次使用时先引导我建立产品卡。"
+policy:
+  allow_implicit_invocation: true
