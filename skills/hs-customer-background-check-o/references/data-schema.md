@@ -83,7 +83,7 @@
 
 ## `contacts` 公开联系方式
 
-每条：`name`、`role`、`email`、`phone`、`social_url`（领英/Facebook 等主页链接；`email`、`phone`、`social_url` 至少填一项）、`status`（`verified`/`self_reported`/`unverified`，省略时默认为 `self_reported`）、`source_url`*。只收录公开的工作联系方式或公开职业主页，没有出处的不收录，不写入猜测邮箱。
+每条：`name`、`role`、`email`、`phone`、`social_url`（领英/Facebook 等主页链接；`email`、`phone`、`social_url` 至少填一项）、`status`（`verified`/`self_reported`/`unverified`，省略时默认为 `self_reported`）、`verified_how`（同人核验方式，如“官网团队页与领英公司/职位一致”；`status` 为 `verified` 时必填）、`checked_at`（可选，核查日期 `YYYY-MM-DD`）、`source_url`*。只收录公开的工作联系方式或公开职业主页，没有出处的不收录，不写入猜测邮箱。
 
 ## `risk_flags` 风险事项
 
@@ -104,6 +104,6 @@
 - 没有任何数据源查到记录，却写了“无进口”“没有进口”等结论，或列出了供应商、把 `china_origin` 写成 `found`；
 - 供应商的 `source_name` 不是查到记录（`hit`）的数据源；
 - 联系人检索未覆盖官网（`website`）、社媒 X-Ray（`linkedin_xray` 或 `facebook_or_social`）和公开邮箱反查（`domain_email_dork`）三类必查渠道，或未记录查询词；
-- 联系方式没有出处、`email`/`phone`/`social_url` 全为空，或邮箱/链接格式不对；
+- 联系方式没有出处、`email`/`phone`/`social_url` 全为空、`status` 为 `verified` 但未写 `verified_how`，或邮箱/日期/链接格式不对；
 - 收到询盘却没有记录询盘原文要点；
 - 下一步动作少于 1 个或多于 3 个。

@@ -379,6 +379,14 @@ def validate(data: object) -> dict:
             f"{prefix}.status",
             errors,
         )
+        verified_how = text(
+            contact.get("verified_how"),
+            f"{prefix}.verified_how",
+            errors,
+            optional=status != "verified",
+        )
+        raw_checked_at = str(contact.get("checked_at", "") or "").strip()
+        checked_at = iso_date(raw_checked_at, f"{prefix}.checked_at", errors) if raw_checked_at else ""
         if not email and not phone and not social_url:
             errors.append(f"{prefix} 至少包含 email、phone 或 social_url 之一")
         clean_contacts.append(
@@ -389,6 +397,8 @@ def validate(data: object) -> dict:
                 "phone": phone,
                 "social_url": social_url,
                 "status": status,
+                "verified_how": verified_how,
+                "checked_at": checked_at,
                 "source_url": source_url,
             }
         )
@@ -457,6 +467,19 @@ def link(title: str, url: str) -> str:
     if not url:
         return cell(title) if title else "无公开来源"
     return f"[{cell(title or '来源')}]({safe_url(url)})"
+
+
+def social_label(url: str) -> str:
+    host = (urlparse(url).netloc or "").lower()
+    if "linkedin.com" in host:
+        return "领英主页"
+    if "facebook.com" in host or "fb.com" in host:
+        return "Facebook 主页"
+    if "xing.com" in host:
+        return "Xing 主页"
+    if "x.com" in host or "twitter.com" in host:
+        return "X 主页"
+    return "社媒主页"
 
 
 def bullet(values: list[str], empty: str = "未记录") -> list[str]:
@@ -569,28 +592,19 @@ def build_report(data: dict) -> str:
             label = " / ".join(value for value in (contact["name"], contact["role"]) if value) or "未标注姓名"
             parts = [value for value in (contact["email"], contact["phone"]) if value]
             if contact["social_url"]:
-                parts.append(link("社媒主页", contact["social_url"]))
+                parts.append(link(social_label(contact["social_url"]), contact["social_url"]))
             details = "；".join(parts)
             status_label = CONTACT_STATUSES[contact["status"]]
-            lines.append(f"- {label}（{status_label}）：{details}（{link('来源', contact['source_url'])}）")
+            meta_parts = [link("来源", contact["source_url"])]
+            if contact["verified_how"]:
+                meta_parts.append(f"核验：{contact['verified_how']}")
+            if contact["checked_at"]:
+                meta_parts.append(f"核查日期：{contact['checked_at']}")
+            lines.append(f"- {label}（{status_label}）：{details}（{'；'.join(meta_parts)}）")
     else:
         lines.append("- 未发现可核验的公开联系方式。")
 
     contact_check = data["contact_check"]
-    lines.extend(
-        [
-            "",
-            "联系人检索留痕：",
-            "",
-            "| 渠道 | 查询词 / 位置 | 结果 | 备注 |",
-            "|---|---|---|---|",
-        ]
-    )
-    for source in contact_check["sources"]:
-        lines.append(
-            f"| {CONTACT_CHANNELS[source['channel']]} | {cell(source['query'])} | "
-            f"{CONTACT_RESULTS[source['result']]} | {cell(source['notes'])} |"
-        )
     if contact_check["observed_email_pattern"]:
         lines.extend(
             [
@@ -633,7 +647,7 @@ def build_report(data: dict) -> str:
 
 
 def write_contacts(path: Path, contacts: list[dict]) -> None:
-    fields = ["name", "role", "email", "phone", "social_url", "status", "source_url"]
+    fields = ["name", "role", "email", "phone", "social_url", "status", "verified_how", "checked_at", "source_url"]
     with path.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()

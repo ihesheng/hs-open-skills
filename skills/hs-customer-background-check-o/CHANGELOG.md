@@ -2,14 +2,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [1.1.0-beta.1] - 2026-12-06
+## [1.1.0] - 2026-12-07
 
 ### 新增
 
-- 新增 [关键联系人查找方法](references/contact-discovery.md) 四层漏斗 SOP：官网与地图深挖、LinkedIn/Facebook Google X-Ray（含 AI 短词拆分写法与浏览器完整布尔模板、公司名变体、多角色职位词库）、全网 `"@域名"` 与 PDF 公开邮箱反查、邮箱规律备注与人工补查/验邮指引。
+- 新增 [关键联系人查找方法](references/contact-discovery.md) 四层漏斗 SOP：官网与地图深挖、LinkedIn/Facebook Google X-Ray（硬性要求深挖具体联系人主页，含 AI 短词拆分写法、浏览器完整布尔模板、公司名变体、多角色职位词库）、全网 `"@域名"` 与 PDF 公开邮箱反查、邮箱规律备注与人工补查/验邮指引。
+- 强化第 4 步「进口与采购信号」：新增免登录 Google X-Ray 检索谷歌收录的各大海关数据公开页（不限于 ImportYeti/Panjiva，覆盖 ImportInfo/Volza/ImportGenius/Trademo/Port Examiner 等），只要公开收录页命中目标公司记录即可证明有进口或有中国来源。
 - 数据结构与校验脚本新增必填 `contact_check`（强制记录官网、社媒 X-Ray、公开邮箱反查三类必查渠道的查询词与结果，防止找人环节偷懒）。
-- `contacts` 与 `public-contacts.csv` 新增 `social_url`（领英/Facebook 主页）与 `status` 列，仅查到社媒主页的关键负责人也可规范入表。
-- 报告「联系人与决策链」节新增联系人检索留痕表、企业邮箱规律备注（如有，仅供人工验证）与可直接复制的 Google X-Ray 搜索词。
+- `contacts` 与 `public-contacts.csv` 新增 `social_url`（领英/Facebook 主页）、`status`、`verified_how`（同人核验方式，`verified` 时必填）与 `checked_at`（核查日期）列，仅查到社媒主页的关键负责人也可规范入表。
+- 报告「联系人与决策链」节按平台准确标注「领英主页」「Facebook 主页」等链接名，新增企业邮箱规律备注（如有，仅供人工验证）与可直接复制的 Google X-Ray 搜索词；检索过程留痕仅用于脚本校验，不输出到报告正文。
 
 ### 变更
 

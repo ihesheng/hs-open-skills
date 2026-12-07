@@ -46,12 +46,19 @@
 2. **用产品名搜**：按提单上的货物描述匹配，想清楚客户会怎么写这个产品；不同国家可能用当地语言，换几种写法再搜。
 3. **用海关编码搜**：编码一输，相关的进口记录都会出来；一个产品可能归在多个编码下，不能只凭一个编码就否定采购。
 
-### 常用数据源
+### 常用数据源与免登录 Google X-Ray 查法
 
-- 免费：ImportYeti、ImportGenius、Panjiva、Port Examiner 等提单数据（覆盖国家、运输方式和时间段以工具页面当时显示为准）。
+- **先用 Google X-Ray 搜谷歌收录的海关数据公开页（无需登录即可先取证）**：不要因为某个海关数据网站点进去要登录就直接标 `login_required` 放弃。谷歌已收录大量海关数据平台的公开摘要页，不限于 ImportYeti、Panjiva，还包括 ImportInfo、ImportGenius、Volza、Trademo、Port Examiner、Eximpedia、Zauba 等。用以下 X-Ray 组合检索：
+  - `site:importyeti.com "<公司名>"`
+  - `site:importinfo.com "<公司名>"`
+  - `site:volza.com "<公司名>"`
+  - `site:panjiva.com "<公司名>"`
+  - `site:importgenius.com "<公司名>"`
+  - `"<公司名>" ("bill of lading" OR consignee OR shipments OR importer) china`
+- **取证门槛**：只要在谷歌收录的公开海关数据页命中目标公司（收货人名称、地址与调查对象对得上），有真实提单/收货记录即可证明目标公司**有进口**；记录中出现中国发运或中国供应商即可证明**有从中国进口**。能拿到完整票数、品名、最近日期和出口商名单更好，但即使只有公开摘要页命中，也应记为 `hit` 并附该页面链接和可见覆盖范围。
 - Trade Map 只有国家层面的统计，只能看市场趋势，**不能**证明某家公司进口过，不要写成公司记录。
 - 用户已有付费海关数据账号时，请用户导出或截图相关结果，按用户提供的材料记录。
-- 需要登录、付费或页面打不开时，如实记录为 `login_required` 或 `unavailable`，不要猜测里面的内容。
+- 只有在 Google X-Ray 公开收录页和免登录入口都查过仍无法获取，且确实需要登录或付费才能看明细时，才记为 `login_required` 或 `unavailable`，不要猜测里面的内容。
 
 ### 记录规则
 
