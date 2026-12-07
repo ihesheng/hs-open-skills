@@ -46,6 +46,26 @@ CHINA_ORIGIN = {
     "not_found": "可查范围内未发现中国来源",
     "unknown": "无法判断",
 }
+CONTACT_CHANNELS = {
+    "website": "官网与地图",
+    "linkedin_xray": "领英 X-Ray",
+    "facebook_or_social": "Facebook/社媒",
+    "domain_email_dork": "公开邮箱/PDF 反查",
+    "directory_or_filing": "展会/协会/工商名录",
+    "other": "其他公开渠道",
+}
+CONTACT_RESULTS = {
+    "hit": "有线索",
+    "no_hit": "未查到",
+    "blocked": "被限流或拦截",
+    "login_required": "需登录或付费",
+    "unavailable": "无法访问",
+}
+CONTACT_STATUSES = {
+    "verified": "已核实",
+    "self_reported": "公开自述",
+    "unverified": "待确认",
+}
 RISK_LEVELS = {"low": 1, "medium": 2, "high": 3, "critical": 4}
 RISK_LABELS = {"low": "低", "medium": "中", "high": "高", "critical": "严重"}
 # Wording that turns "nothing found" into "never imported". Rejected when no source returned a hit.
@@ -250,6 +270,45 @@ def validate(data: object) -> dict:
         "suppliers": clean_suppliers,
     }
 
+    contact_check = obj(data.get("contact_check"), "contact_check", errors)
+    contact_sources = items(contact_check.get("sources"), "contact_check.sources", errors)
+    if not contact_sources:
+        errors.append("contact_check.sources 至少记录查过的联系人检索渠道；查不到也要留痕")
+    clean_contact_sources: list[dict] = []
+    for index, source in enumerate(contact_sources):
+        prefix = f"contact_check.sources[{index}]"
+        if not isinstance(source, dict):
+            errors.append(f"{prefix} 必须是对象")
+            continue
+        clean_contact_sources.append(
+            {
+                "channel": choice(source.get("channel"), CONTACT_CHANNELS, f"{prefix}.channel", errors),
+                "query": text(source.get("query"), f"{prefix}.query", errors),
+                "result": choice(source.get("result"), CONTACT_RESULTS, f"{prefix}.result", errors),
+                "notes": text(source.get("notes"), f"{prefix}.notes", errors, optional=True),
+            }
+        )
+    channels_used = {item["channel"] for item in clean_contact_sources}
+    missing_channels: list[str] = []
+    if "website" not in channels_used:
+        missing_channels.append("website（官网与地图）")
+    if not (channels_used & {"linkedin_xray", "facebook_or_social"}):
+        missing_channels.append("linkedin_xray 或 facebook_or_social（社媒 X-Ray）")
+    if "domain_email_dork" not in channels_used:
+        missing_channels.append("domain_email_dork（公开邮箱/PDF 反查）")
+    if missing_channels:
+        errors.append("contact_check.sources 缺少必查渠道：" + "、".join(missing_channels))
+    clean_contact_check = {
+        "sources": clean_contact_sources,
+        "observed_email_pattern": text(
+            contact_check.get("observed_email_pattern"),
+            "contact_check.observed_email_pattern",
+            errors,
+            optional=True,
+        ),
+        "manual_queries": text_list(contact_check.get("manual_queries"), "contact_check.manual_queries", errors),
+    }
+
     clean_chain: list[dict] = []
     for index, person in enumerate(items(data.get("decision_chain"), "decision_chain", errors)):
         prefix = f"decision_chain[{index}]"
@@ -310,14 +369,36 @@ def validate(data: object) -> dict:
         if email and not EMAIL_PATTERN.match(email):
             errors.append(f"{prefix}.email 不是有效邮箱")
         phone = text(contact.get("phone"), f"{prefix}.phone", errors, optional=True)
-        if not email and not phone:
-            errors.append(f"{prefix} 至少包含 email 或 phone")
+        social_url = str(contact.get("social_url", "") or "").strip()
+        if not web_url(social_url, allow_empty=True):
+            errors.append(f"{prefix}.social_url 必须为空或有效网页链接")
+        raw_status = contact.get("status")
+        status = choice(
+            raw_status if raw_status not in (None, "") else "self_reported",
+            CONTACT_STATUSES,
+            f"{prefix}.status",
+            errors,
+        )
+        verified_how = text(
+            contact.get("verified_how"),
+            f"{prefix}.verified_how",
+            errors,
+            optional=status != "verified",
+        )
+        raw_checked_at = str(contact.get("checked_at", "") or "").strip()
+        checked_at = iso_date(raw_checked_at, f"{prefix}.checked_at", errors) if raw_checked_at else ""
+        if not email and not phone and not social_url:
+            errors.append(f"{prefix} 至少包含 email、phone 或 social_url 之一")
         clean_contacts.append(
             {
                 "name": text(contact.get("name"), f"{prefix}.name", errors, optional=True),
                 "role": text(contact.get("role"), f"{prefix}.role", errors, optional=True),
                 "email": email,
                 "phone": phone,
+                "social_url": social_url,
+                "status": status,
+                "verified_how": verified_how,
+                "checked_at": checked_at,
                 "source_url": source_url,
             }
         )
@@ -363,6 +444,7 @@ def validate(data: object) -> dict:
         "summary": clean_summary,
         "business": clean_business,
         "import_check": clean_import,
+        "contact_check": clean_contact_check,
         "decision_chain": clean_chain,
         "claims": clean_claims,
         "contacts": clean_contacts,
@@ -385,6 +467,19 @@ def link(title: str, url: str) -> str:
     if not url:
         return cell(title) if title else "无公开来源"
     return f"[{cell(title or '来源')}]({safe_url(url)})"
+
+
+def social_label(url: str) -> str:
+    host = (urlparse(url).netloc or "").lower()
+    if "linkedin.com" in host:
+        return "领英主页"
+    if "facebook.com" in host or "fb.com" in host:
+        return "Facebook 主页"
+    if "xing.com" in host:
+        return "Xing 主页"
+    if "x.com" in host or "twitter.com" in host:
+        return "X 主页"
+    return "社媒主页"
 
 
 def bullet(values: list[str], empty: str = "未记录") -> list[str]:
@@ -495,10 +590,32 @@ def build_report(data: dict) -> str:
     if data["contacts"]:
         for contact in data["contacts"]:
             label = " / ".join(value for value in (contact["name"], contact["role"]) if value) or "未标注姓名"
-            details = "；".join(value for value in (contact["email"], contact["phone"]) if value)
-            lines.append(f"- {label}：{details}（{link('来源', contact['source_url'])}）")
+            parts = [value for value in (contact["email"], contact["phone"]) if value]
+            if contact["social_url"]:
+                parts.append(link(social_label(contact["social_url"]), contact["social_url"]))
+            details = "；".join(parts)
+            status_label = CONTACT_STATUSES[contact["status"]]
+            meta_parts = [link("来源", contact["source_url"])]
+            if contact["verified_how"]:
+                meta_parts.append(f"核验：{contact['verified_how']}")
+            if contact["checked_at"]:
+                meta_parts.append(f"核查日期：{contact['checked_at']}")
+            lines.append(f"- {label}（{status_label}）：{details}（{'；'.join(meta_parts)}）")
     else:
         lines.append("- 未发现可核验的公开联系方式。")
+
+    contact_check = data["contact_check"]
+    if contact_check["observed_email_pattern"]:
+        lines.extend(
+            [
+                "",
+                f"- 企业邮箱规律备注（仅供人工验证，未写入正式联系表）：{contact_check['observed_email_pattern']}",
+            ]
+        )
+    if contact_check["manual_queries"]:
+        lines.extend(["", "可直接复制到 Google 的 X-Ray 搜索词：", "", "```text"])
+        lines.extend(contact_check["manual_queries"])
+        lines.append("```")
 
     lines.extend(["", "## 风险事项", ""])
     if data["risk_flags"]:
@@ -530,7 +647,7 @@ def build_report(data: dict) -> str:
 
 
 def write_contacts(path: Path, contacts: list[dict]) -> None:
-    fields = ["name", "role", "email", "phone", "source_url"]
+    fields = ["name", "role", "email", "phone", "social_url", "status", "verified_how", "checked_at", "source_url"]
     with path.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
