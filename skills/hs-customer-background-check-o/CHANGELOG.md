@@ -2,6 +2,22 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.0.0] - 2026-12-09
+
+### 新增
+
+- **MECE 六维调查架构**（`schema_version: 2`）：将单客户调查重构为相互独立、完全穷尽的六个维度——D1 主体与身份（`d1_entity`）、D2 实际业务与商业角色（`d2_business`）、D3 产品与目标客户匹配（`d3_product_fit`）、D4 需求与采购实绩（`d4_procurement`）、D5 决策链与公开触达（`d5_contacts`）、D6 风险与交易约束（`d6_risk`）；每条 `claims` 必填 `dimension_id`，报告按六维结构组织。
+- **6×2 覆盖校验（`coverage_matrix`）**：每个维度固定「主查（`primary`）+ 复核/补查（`secondary`）」2 个具名检查位（共 12 格），强制记录渠道、查询词、结果、覆盖范围与日期；允许零命中与合法豁免（`not_applicable` 须说明缺失前置条件），同时拦截同源凑数、全阻塞误写 `not_found`、主体未消歧或无产品卡评 A 级等越界结论。
+- **防“假命中”脚本硬门禁**：v2 模式下，若 `contact_check.sources` 将 `linkedin_xray` 或 `facebook_or_social` 标为 `hit`，必须在 `contacts[].social_url` 或 `decision_chain[].source_url` 中至少落盘一条对应的真实社媒链接，否则校验直接报错。
+- **多产品卡管理（`profile_store.py`）**：支持 `list`、`show [--id]`、`save [--id] [--overwrite] --confirm`、`use --id --confirm`、`delete --id --confirm`，将命名产品卡存入本机 `cards/<id>.json` 并以 `active.json` 记录默认卡；旧版单卡 `product-card.json` 以只读虚拟 ID `legacy` 无损兼容。
+- **报告产品卡快照与主体消歧标记**：v2 调查 JSON 新增可选 `product_card` 快照与 `subject.entity_disambiguated`，报告渲染直接读取快照，避免事后切卡导致报告错位。
+
+### 变更
+
+- **严格版本分派**：`validate_input.py` 与 `background_report.py` 共享入口强制校验 `schema_version`（`1`/缺省走 v1.1.0 兼容逻辑，`2` 严格走 v2 逻辑，非法类型或未知版本直接报错）；`public-contacts.csv` 9 列顺序与 UTF-8-SIG BOM 保持不变。
+- **产品卡安全加固**：新增嵌套字段白名单（拦截 `product.customer_name` 等越界字段）、命名卡 ID 白名单、拒绝符号链接、进程间文件锁与独占随机临时文件（`0o600`）原子写入。
+- **强化 D4/D5 硬性 X-Ray 要求**：D4 复核位须先跑 Volza / ImportGenius / ImportInfo / Panjiva 等海关公开收录页免登录 X-Ray；D5 保持 LinkedIn + Facebook 双平台拆短词多轮深挖个人主页硬性要求，无官网/企业域名时允许合法豁免 `domain_email_dork`，禁止用 `not_applicable` 绕过官网与社媒必查。
+
 ## [1.1.0] - 2026-12-07
 
 ### 新增

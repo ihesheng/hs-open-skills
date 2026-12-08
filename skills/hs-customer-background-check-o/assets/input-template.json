@@ -1,7 +1,12 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "mode": "prospect",
   "analysis_date": "YYYY-MM-DD",
+  "product_card": {
+    "card_id": "",
+    "product_name": "",
+    "saved_at": ""
+  },
   "subject": {
     "company_name": "",
     "aliases": [],
@@ -9,7 +14,8 @@
     "website": "",
     "registration_id": "",
     "inquiry_contact": "",
-    "inquiry_email": ""
+    "inquiry_email": "",
+    "entity_disambiguated": true
   },
   "inquiry_facts": [],
   "summary": {
@@ -17,7 +23,9 @@
     "grade_reason": "",
     "key_evidence": "",
     "biggest_gap": "",
-    "next_actions": [""]
+    "next_actions": [
+      ""
+    ]
   },
   "business": {
     "actual_business": "",
@@ -67,10 +75,11 @@
     {
       "topic": "",
       "statement": "",
-      "status": "verified",
+      "status": "unverified",
       "source_title": "",
       "source_url": "",
-      "checked_at": "YYYY-MM-DD"
+      "checked_at": "YYYY-MM-DD",
+      "dimension_id": "d1_entity"
     }
   ],
   "contacts": [],
@@ -80,5 +89,127 @@
     "goal": "",
     "usable_facts": [],
     "avoid": []
+  },
+  "coverage_matrix": {
+    "d1_entity": [
+      {
+        "slot": "primary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      },
+      {
+        "slot": "secondary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      }
+    ],
+    "d2_business": [
+      {
+        "slot": "primary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      },
+      {
+        "slot": "secondary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      }
+    ],
+    "d3_product_fit": [
+      {
+        "slot": "primary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      },
+      {
+        "slot": "secondary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      }
+    ],
+    "d4_procurement": [
+      {
+        "slot": "primary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      },
+      {
+        "slot": "secondary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      }
+    ],
+    "d5_contacts": [
+      {
+        "slot": "primary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      },
+      {
+        "slot": "secondary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      }
+    ],
+    "d6_risk": [
+      {
+        "slot": "primary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      },
+      {
+        "slot": "secondary",
+        "channel": "",
+        "query": "",
+        "result": "no_hit",
+        "coverage": "",
+        "checked_at": "YYYY-MM-DD",
+        "notes": ""
+      }
+    ]
   }
 }
