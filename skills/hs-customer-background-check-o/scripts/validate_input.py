@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a customer background check input file without writing any output."""
+"""Validate v1 or v2 background-check JSON using the report validator."""
 
 import argparse
 import json
