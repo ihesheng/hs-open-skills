@@ -584,6 +584,29 @@ def validate_v2(data: dict) -> dict:
     ):
         errors.append("coverage_matrix.d5_contacts：已提供官网或企业域名，域名反查检查位不能标为 not_applicable")
 
+    social_urls = [
+        (urlparse(url).netloc or "").lower()
+        for url in (
+            *(item["social_url"] for item in clean["contacts"] if item["social_url"]),
+            *(item["source_url"] for item in clean["decision_chain"] if item["source_url"]),
+        )
+    ]
+    if any(
+        src["channel"] == "linkedin_xray" and src["result"] == "hit"
+        for src in clean["contact_check"]["sources"]
+    ) and not any("linkedin.com" in host for host in social_urls):
+        errors.append(
+            "contact_check.sources 将 linkedin_xray 标为 hit，但 contacts.social_url 与 decision_chain.source_url 中未收录任何真实的 linkedin.com 链接；请继续拆词/换工具深挖真实主页，或如实改为 no_hit/blocked"
+        )
+    social_hosts = ("facebook.com", "fb.com", "xing.com", "x.com", "twitter.com", "instagram.com", "youtube.com", "linkedin.com")
+    if any(
+        src["channel"] == "facebook_or_social" and src["result"] == "hit"
+        for src in clean["contact_check"]["sources"]
+    ) and not any(any(h in host for h in social_hosts) for host in social_urls):
+        errors.append(
+            "contact_check.sources 将 facebook_or_social 标为 hit，但 contacts.social_url 与 decision_chain.source_url 中未收录任何真实的社媒主页链接；请继续深挖真实链接，或如实改为 no_hit/blocked"
+        )
+
     imports = clean["import_check"]
     if imports["china_origin"] != "unknown":
         if not any(source["result"] in SEARCHED for source in imports["sources"]):

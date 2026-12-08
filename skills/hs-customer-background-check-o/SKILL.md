@@ -52,8 +52,8 @@ python3 scripts/profile_store.py show --id <card_id>
 1. **D1 主体与身份（`d1_entity`）**：法定名称、别名、国家、注册号、存续状态、母子公司关系、官网归属；同名无法消歧时将 `subject.entity_disambiguated` 设为 `false`（不得评 A，也不得归属提单）。收到询盘时，先把询盘原文事实单独记入 `inquiry_facts`。
 2. **D2 实际业务与商业角色（`d2_business`）**：客户实际做什么、产业链角色、规模与展会/行业案例等客观业务事实（独立于我方产品卡）。
 3. **D3 产品与目标客户匹配（`d3_product_fit`）**：对照本次选定产品卡，核对规格/工艺/用途匹配点、不匹配点、目标市场与 `exclude` 排除项。
-4. **D4 需求与采购实绩（`d4_procurement`）**：当前询盘/招标需求、公司名与产品名/HS 编码双路海关检索、中国来源与历史供应商；记录每个数据源的覆盖范围。
-5. **D5 决策链与公开触达（`d5_contacts`）**：按 [关键联系人查找方法](references/contact-discovery.md) 完成官网/地图官方触点 + LinkedIn/Facebook X-Ray 与 `"@域名"`/PDF 公开邮箱反查，在 `contact_check.sources` 与 `coverage_matrix.d5_contacts` 如实留痕；区分采购链角色并做同人核验。
+4. **D4 需求与采购实绩（`d4_procurement`）**：当前询盘/招标需求、公司名与产品名/HS 编码双路海关检索、中国来源与历史供应商；**严禁因网站需登录就直接标 `login_required` 放弃**，必须先用免登录 Google X-Ray 扫 Volza / ImportGenius / ImportInfo / Panjiva 等海关公开收录页，并记录每个数据源的覆盖范围。
+5. **D5 决策链与公开触达（`d5_contacts`）**：按 [关键联系人查找方法](references/contact-discovery.md) 完成官网/地图官方触点 + **LinkedIn 与 Facebook 短词拆词多轮 X-Ray 深挖具体负责人主页**（默认搜索不给原始 URL 时必须换能返回原始链接的搜索工具或拆词重搜，除非确无公开账号否则不轻易收手）+ `"@域名"`/PDF 公开邮箱反查；在 `contact_check.sources` 与 `coverage_matrix.d5_contacts` 如实留痕，区分采购链角色并做同人核验。
 6. **D6 风险与交易约束（`d6_risk`）**：制裁/诉讼/存续状态筛查，以及按入口核对发件域错配、付款异常、产品卡 `risk_policy` 禁做地区与前置核查项；只提示风险，建议人工复核。
 7. **综合分级与第一次沟通**：基于六维证据给出 A/B/C 开发优先级（A 优先人工开发、B 先补证据再决定、C 暂不投入）；A、B 级写出第一次沟通只推进的一个目标。
 

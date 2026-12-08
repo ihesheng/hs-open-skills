@@ -135,6 +135,7 @@
 - v2 中 `d1_entity` 两个检查位均无 `hit` 或 `d3_product_fit` 两个检查位均为 `not_applicable`（无产品卡），却评了 `A` 级；
 - 供应商的 `source_name` 不是查到记录（`hit`）的数据源；
 - 联系人检索未覆盖官网（`website`）、社媒 X-Ray（`linkedin_xray` 或 `facebook_or_social`）或企邮反查（`domain_email_dork`，v2 仅在无官网且无企业域名时允许豁免），或用 `not_applicable` 绕过官网/社媒必查；
+- v2 中将 `linkedin_xray` 或 `facebook_or_social` 标为 `hit`，但 `contacts[].social_url` 与 `decision_chain[].source_url` 中未落盘任何对应的真实社媒链接（防“假命中”）；
 - 联系方式没有出处、`email`/`phone`/`social_url` 全为空、`status` 为 `verified` 但未写 `verified_how`，或邮箱/日期/链接格式不对；
 - 收到询盘却没有记录询盘原文要点；
 - 下一步动作少于 1 个或多于 3 个。
