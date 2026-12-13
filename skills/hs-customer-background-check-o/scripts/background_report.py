@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import html
 import json
 import re
 import sys
@@ -629,19 +630,21 @@ def validate_v2(data: dict) -> dict:
     return {**clean, "schema_version": 2, "product_card": product_card, "coverage_matrix": coverage}
 
 
-def cell(value: str) -> str:
-    return value.replace("|", "\\|").replace("\n", " ") if value else "—"
+def esc(value: object) -> str:
+    return html.escape(str(value), quote=True) if value else ""
 
 
-def safe_url(url: str) -> str:
-    """Keep links intact inside Markdown tables and link syntax."""
-    return url.replace(" ", "%20").replace("|", "%7C").replace("(", "%28").replace(")", "%29")
+def esc_or_dash(value: object) -> str:
+    text_val = str(value).strip() if value is not None else ""
+    return esc(text_val) if text_val else "—"
 
 
-def link(title: str, url: str) -> str:
+def html_link(title: str, url: str, *, cls: str = "ext-link") -> str:
     if not url:
-        return cell(title) if title else "无公开来源"
-    return f"[{cell(title or '来源')}]({safe_url(url)})"
+        return esc(title) if title else '<span class="muted">无公开来源</span>'
+    label = esc(title or "来源")
+    href = esc(url)
+    return f'<a class="{cls}" href="{href}" target="_blank" rel="noopener noreferrer">{label}</a>'
 
 
 def social_label(url: str) -> str:
@@ -657,22 +660,536 @@ def social_label(url: str) -> str:
     return "社媒主页"
 
 
-def bullet(values: list[str], empty: str = "未记录") -> list[str]:
-    return [f"- {value}" for value in values] if values else [f"- {empty}"]
+def status_pill(status: str, labels: dict[str, str], prefix: str = "st") -> str:
+    return f'<span class="pill {prefix}-{esc(status)}">{esc(labels.get(status, status))}</span>'
 
 
-def append_claims(lines: list[str], claims: list[dict]) -> None:
-    lines.extend(["| 主题 | 状态 | 结论 | 来源 | 核查日期 |", "|---|---|---|---|---|"])
+def render_bullet_list(values: list[str], empty: str = "未记录", *, cls: str = "clean-list") -> str:
+    items_list = values if values else [empty]
+    rows = "".join(f"<li>{esc(item)}</li>" for item in items_list)
+    return f'<ul class="{cls}">{rows}</ul>'
+
+
+def render_claims_table(claims: list[dict]) -> str:
+    if not claims:
+        return '<p class="empty-note">本维度暂无单独记录的证据条目。</p>'
+    rows: list[str] = []
     for claim in claims:
-        lines.append(
-            f"| {cell(claim['topic'])} | {STATUS_LABELS[claim['status']]} | {cell(claim['statement'])} | "
-            f"{link(claim['source_title'], claim['source_url'])} | {claim['checked_at']} |"
+        rows.append(
+            "<tr>"
+            f'<td class="col-topic">{esc_or_dash(claim["topic"])}</td>'
+            f'<td class="col-status">{status_pill(claim["status"], STATUS_LABELS, "st")}</td>'
+            f'<td class="col-stmt">{esc_or_dash(claim["statement"])}</td>'
+            f'<td class="col-src">{html_link(claim["source_title"], claim["source_url"])}</td>'
+            f'<td class="col-date num">{esc_or_dash(claim["checked_at"])}</td>'
+            "</tr>"
         )
+    return (
+        '<div class="table-wrap">'
+        '<table class="data-table">'
+        "<thead><tr>"
+        "<th>主题</th><th>状态</th><th>结论</th><th>来源</th><th>核查日期</th>"
+        "</tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody>"
+        "</table></div>"
+    )
 
 
-def append_dimension_claims(lines: list[str], data: dict, dimension: str) -> None:
-    lines.append("")
-    append_claims(lines, [claim for claim in data["claims"] if claim["dimension_id"] == dimension])
+def render_dimension_claims(data: dict, dimension: str) -> str:
+    dim_claims = [claim for claim in data["claims"] if claim["dimension_id"] == dimension]
+    return '<div class="sub-block"><div class="sub-title">证据明细</div>' + render_claims_table(dim_claims) + "</div>"
+
+
+def render_email_chip(email: str, label: str = "") -> str:
+    safe_email = esc(email)
+    role_hint = f'<span class="chip-role">{esc(label)}</span>' if label else ""
+    return (
+        '<span class="email-chip">'
+        f'<a class="chip-mail" href="mailto:{safe_email}">{safe_email}</a>'
+        f"{role_hint}"
+        f'<button type="button" class="copy-btn" data-copy="{safe_email}" title="复制邮箱">复制</button>'
+        "</span>"
+    )
+
+
+REPORT_CSS = """
+:root {
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-soft: #f8fafc;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text: #0f172a;
+  --text-secondary: #475569;
+  --muted: #64748b;
+  --navy-1: #0f172a;
+  --navy-2: #1e293b;
+  --accent: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --green: #047857;
+  --green-bg: #ecfdf5;
+  --green-bd: #a7f3d0;
+  --amber: #b45309;
+  --amber-bg: #fffbeb;
+  --amber-bd: #fde68a;
+  --red: #b91c1c;
+  --red-bg: #fef2f2;
+  --red-bd: #fecaca;
+  --blue: #0369a1;
+  --blue-bg: #f0f9ff;
+  --blue-bd: #bae6fd;
+  --radius: 14px;
+  --shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+  font-size: 14.5px;
+  line-height: 1.68;
+  -webkit-font-smoothing: antialiased;
+}
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+
+/* Top sticky toolbar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.nav-links a {
+  text-decoration: none;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 999px;
+  transition: background 0.15s, color 0.15s;
+}
+.nav-links a:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.print-btn {
+  flex-shrink: 0;
+  border: 1px solid #1e293b;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+}
+.print-btn:hover { opacity: 0.9; }
+.print-btn:active { transform: translateY(1px); }
+
+/* Main container */
+.page {
+  max-width: 1080px;
+  margin: 24px auto 48px;
+  padding: 0 24px;
+}
+
+/* Executive Hero Header */
+.hero {
+  background: linear-gradient(135deg, var(--navy-1) 0%, var(--navy-2) 100%);
+  color: #f8fafc;
+  border-radius: 18px;
+  padding: 28px 32px 24px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  margin-bottom: 20px;
+}
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.hero-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+.hero h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.28;
+  color: #ffffff;
+}
+.grade-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.grade-A { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(110, 231, 183, 0.45); }
+.grade-B { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border-color: rgba(252, 211, 77, 0.45); }
+.grade-C { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border-color: rgba(252, 165, 165, 0.45); }
+.grade-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.15);
+  font-size: 16px;
+}
+.hero-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px 20px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.meta-item { min-width: 0; }
+.meta-label { font-size: 11.5px; color: #94a3b8; margin-bottom: 2px; }
+.meta-value { font-size: 13.5px; color: #f1f5f9; word-break: break-word; }
+.meta-value a { color: #93c5fd; text-decoration: none; }
+.meta-value a:hover { text-decoration: underline; }
+.hero-warn {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(252, 165, 165, 0.45);
+  color: #fecaca;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow);
+  scroll-margin-top: 66px;
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sec-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.card h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Summary callouts */
+.summary-lead {
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border-left: 4px solid var(--accent);
+  margin-bottom: 16px;
+  font-size: 14.5px;
+}
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.callout {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+.callout-green { background: var(--green-bg); border-color: var(--green-bd); }
+.callout-amber { background: var(--amber-bg); border-color: var(--amber-bd); }
+.callout-red { background: var(--red-bg); border-color: var(--red-bd); }
+.callout-blue { background: var(--blue-bg); border-color: var(--blue-bd); }
+.callout-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+.callout-green .callout-title { color: var(--green); }
+.callout-amber .callout-title { color: var(--amber); }
+.callout-red .callout-title { color: var(--red); }
+.callout-blue .callout-title { color: var(--blue); }
+
+.next-steps {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.next-steps li { margin: 6px 0; font-weight: 500; }
+
+.stat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 18px;
+  align-items: center;
+}
+.stat-label { font-size: 12.5px; color: var(--muted); margin-right: 4px; }
+
+/* Pills & Badges */
+.pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.st-verified, .cov-ok, .risk-low-ok { background: var(--green-bg); color: var(--green); border-color: var(--green-bd); }
+.st-self_reported { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-bd); }
+.st-inferred, .cov-limited, .risk-medium { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-bd); }
+.st-unverified, .risk-low { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+.st-conflicting, .risk-high { background: var(--red-bg); color: var(--red); border-color: var(--red-bd); }
+.risk-critical { background: #7f1d1d; color: #ffffff; border-color: #7f1d1d; }
+
+/* Key-value info rows */
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 18px;
+  margin-bottom: 14px;
+}
+.kv-box {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.kv-k { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.kv-v { font-size: 14px; font-weight: 500; color: var(--text); word-break: break-word; }
+
+/* Email quick panel */
+.email-panel {
+  background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%);
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.email-panel-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e40af;
+  margin-bottom: 10px;
+}
+.email-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.email-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 8px 5px 11px;
+  font-size: 13px;
+}
+.chip-mail {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.chip-mail:hover { text-decoration: underline; }
+.chip-role { font-size: 12px; color: var(--muted); }
+.copy-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.copy-btn:hover { background: var(--accent-soft); color: var(--accent); border-color: #93c5fd; }
+.copy-btn.copied { background: var(--green-bg); color: var(--green); border-color: var(--green-bd); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; margin-top: 8px; }
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.data-table th {
+  text-align: left;
+  background: #f1f5f9;
+  color: #334155;
+  font-weight: 600;
+  font-size: 12.5px;
+  padding: 9px 12px;
+  border-bottom: 2px solid var(--border);
+  white-space: nowrap;
+}
+.data-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.data-table tbody tr:hover { background: #f8fafc; }
+.col-date, .col-status { white-space: nowrap; }
+.col-topic { font-weight: 600; min-width: 110px; }
+.col-stmt { min-width: 240px; }
+.ext-link { color: var(--accent); text-decoration: none; word-break: break-word; }
+.ext-link:hover { text-decoration: underline; }
+
+.sub-block { margin-top: 16px; }
+.sub-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+.clean-list { margin: 4px 0 0; padding-left: 18px; }
+.clean-list li { margin: 5px 0; }
+.hint-bar {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: var(--surface-soft);
+  border: 1px dashed var(--border-strong);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.empty-note { color: var(--muted); font-size: 13.5px; margin: 6px 0; }
+.risk-list { display: flex; flex-direction: column; gap: 10px; }
+.risk-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+.risk-body { flex: 1; min-width: 0; }
+.risk-issue { font-weight: 700; margin-bottom: 2px; }
+.risk-ev { font-size: 13.5px; color: var(--text-secondary); }
+
+.footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 720px) {
+  .page { padding: 0 12px; margin-top: 14px; }
+  .hero { padding: 20px; }
+  .card { padding: 18px 16px; }
+  .two-col { grid-template-columns: 1fr; }
+  .topbar-inner { padding: 8px 12px; }
+}
+
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  body { background: #ffffff; font-size: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .topbar, .copy-btn { display: none !important; }
+  .page { max-width: none; margin: 0; padding: 0; }
+  .hero { box-shadow: none; break-inside: avoid; }
+  .card { box-shadow: none; break-inside: avoid-page; padding: 16px 18px; margin-bottom: 12px; }
+  .data-table thead { display: table-header-group; }
+  .data-table tr { break-inside: avoid; }
+}
+"""
+
+REPORT_JS = """
+document.addEventListener("click", function (event) {
+  var btn = event.target.closest(".copy-btn");
+  if (!btn) return;
+  var value = btn.getAttribute("data-copy") || "";
+  if (!value) return;
+  function markCopied() {
+    var oldText = btn.textContent;
+    btn.textContent = "已复制";
+    btn.classList.add("copied");
+    setTimeout(function () {
+      btn.textContent = oldText;
+      btn.classList.remove("copied");
+    }, 1500);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(value).then(markCopied).catch(function () {
+      fallbackCopy(value, markCopied);
+    });
+  } else {
+    fallbackCopy(value, markCopied);
+  }
+});
+function fallbackCopy(text, onDone) {
+  var input = document.createElement("textarea");
+  input.value = text;
+  input.style.position = "fixed";
+  input.style.opacity = "0";
+  document.body.appendChild(input);
+  input.select();
+  try { document.execCommand("copy"); onDone(); } catch (e) {}
+  document.body.removeChild(input);
+}
+"""
 
 
 def build_report(data: dict) -> str:
@@ -698,50 +1215,78 @@ def render_report(data: dict, *, v2: bool) -> str:
         source["result"] in CONTACT_LIMITED
         for source in contact_check["sources"] if source["result"] != "not_applicable"
     )
-    lines = [
-        f"# {subject['company_name']} 客户背景调查报告",
-        "",
-        f"- 调查日期：{data['analysis_date']}",
-        f"- 调查类型：{MODES[data['mode']]}",
-        f"- 国家或地区：{subject['country'] or '待确认'}",
-        f"- 官网：{subject['website'] or '待确认'}",
+
+    # Top navigation
+    nav_items = [("#summary", "行动摘要")]
+    if data["inquiry_facts"]:
+        nav_items.append(("#inquiry", "询盘要点"))
+    if v2:
+        nav_items.extend([
+            ("#d1", "1. 主体"),
+            ("#d2", "2. 业务"),
+            ("#d3", "3. 匹配"),
+            ("#d4", "4. 采购"),
+            ("#d5", "5. 联系人与邮箱"),
+            ("#d6", "6. 风险"),
+        ])
+    else:
+        nav_items.extend([
+            ("#d2", "业务"),
+            ("#d4", "采购"),
+            ("#d5", "联系人与邮箱"),
+            ("#d6", "风险"),
+        ])
+    nav_items.append(("#unknowns", "待确认"))
+    if data["first_contact"]:
+        nav_items.append(("#first-contact", "第一次沟通"))
+    nav_html = "".join(f'<a href="{href}">{esc(label)}</a>' for href, label in nav_items)
+
+    # Hero metadata
+    meta_items = [
+        ("调查日期", f'<span class="num">{esc(data["analysis_date"])}</span>'),
+        ("调查类型", esc(MODES[data["mode"]])),
+        ("国家或地区", esc(subject["country"] or "待确认")),
+        (
+            "官网",
+            html_link(subject["website"], subject["website"], cls="") if subject["website"] else "待确认",
+        ),
     ]
     if subject["aliases"]:
-        lines.append(f"- 其他名称：{'、'.join(subject['aliases'])}")
+        meta_items.append(("其他名称", esc("、".join(subject["aliases"]))))
     if subject["registration_id"]:
-        lines.append(f"- 注册号：{subject['registration_id']}")
+        meta_items.append(("注册号", f'<span class="num">{esc(subject["registration_id"])}</span>'))
     if data["mode"] == "inquiry" or subject["inquiry_email"] or subject["inquiry_contact"]:
-        lines.append(f"- 询盘人：{subject['inquiry_contact'] or '未提供'}")
-        lines.append(f"- 询盘邮箱：{subject['inquiry_email'] or '未提供'}")
-
+        meta_items.append(("询盘人", esc(subject["inquiry_contact"] or "未提供")))
+        meta_items.append(("询盘邮箱", esc(subject["inquiry_email"] or "未提供")))
     if v2:
         card = data["product_card"]
         if card:
-            lines.append(f"- 产品卡：{card['product_name']}（ID：{card.get('card_id') or '未记录'}，保存时间：{card.get('saved_at') or '未记录'}）")
+            card_desc = (
+                f"{card['product_name']}（ID：{card.get('card_id') or '未记录'}，"
+                f"保存时间：{card.get('saved_at') or '未记录'}）"
+            )
         else:
-            lines.append("- 未加载产品卡，仅做主体与风险评估")
-        if not subject["entity_disambiguated"]:
-            lines.append("- **主体尚未消歧，覆盖受限**")
-
-    lines.extend(
-        [
-            "",
-            "## 行动摘要",
-            "",
-            f"- **分级：{summary['grade']}，{GRADES[summary['grade']]}**（开发优先级，不是信用评级）。{summary['grade_reason']}",
-            f"- 最有价值的证据：{summary['key_evidence']}",
-            f"- 最大缺口：{summary['biggest_gap']}",
-            "- 下一步：",
-        ]
+            card_desc = "未加载产品卡，仅做主体与风险评估"
+        meta_items.append(("产品卡", esc(card_desc)))
+    meta_html = "".join(
+        f'<div class="meta-item"><div class="meta-label">{esc(k)}</div><div class="meta-value">{v}</div></div>'
+        for k, v in meta_items
     )
-    lines.extend(f"    {index}. {action}" for index, action in enumerate(summary["next_actions"], start=1))
-    lines.append(
-        "- 证据状态："
-        + "；".join(f"{label} {counts[key]}" for key, label in STATUS_LABELS.items())
+    disambig_warn = (
+        '<div class="hero-warn">注意：主体尚未消歧，覆盖受限（不得评 A 级，也不得归属提单）</div>'
+        if v2 and not subject["entity_disambiguated"]
+        else ""
     )
 
+    # Summary card
+    next_actions_html = "".join(f"<li>{esc(action)}</li>" for action in summary["next_actions"])
+    stat_pills = "".join(
+        f'<span class="pill st-{esc(key)}">{esc(label)} {counts[key]}</span>'
+        for key, label in STATUS_LABELS.items()
+    )
+    coverage_html = ""
     if v2:
-        lines.extend(["", "| 维度 | 主查结果 | 复核结果 | 覆盖状态 |", "|---|---|---|---|"])
+        cov_rows: list[str] = []
         for dimension, name in DIMENSIONS.items():
             primary, secondary = (check["result"] for check in data["coverage_matrix"][dimension])
             normal = primary in SEARCHED and secondary in SEARCHED
@@ -749,145 +1294,407 @@ def render_report(data: dict, *, v2: bool) -> str:
                 normal = normal and subject["entity_disambiguated"]
             if dimension == "d5_contacts":
                 normal = normal and not contact_limited
-            lines.append(
-                f"| {name} | {COVERAGE_RESULTS[primary]} | {COVERAGE_RESULTS[secondary]} | "
-                f"{'正常' if normal else '受限'} |"
+            cov_badge = '<span class="pill cov-ok">正常</span>' if normal else '<span class="pill cov-limited">受限</span>'
+            cov_rows.append(
+                f"<tr><td class=\"col-topic\">{esc(name)}</td>"
+                f"<td>{esc(COVERAGE_RESULTS[primary])}</td>"
+                f"<td>{esc(COVERAGE_RESULTS[secondary])}</td>"
+                f"<td>{cov_badge}</td></tr>"
             )
+        coverage_html = (
+            '<div class="sub-block">'
+            '<div class="sub-title">6×2 调查覆盖总览</div>'
+            '<div class="table-wrap"><table class="data-table">'
+            "<thead><tr><th>维度</th><th>主查结果</th><th>复核结果</th><th>覆盖状态</th></tr></thead>"
+            f"<tbody>{''.join(cov_rows)}</tbody></table></div></div>"
+        )
+
+    sections: list[str] = [
+        f"""
+        <section class="card" id="summary">
+          <div class="card-header"><span class="sec-num">总览</span><h2>行动摘要</h2></div>
+          <div class="summary-lead">
+            <strong>分级：{esc(summary["grade"])}，{esc(GRADES[summary["grade"]])}</strong>
+            <span class="muted">（开发优先级，不是信用评级）</span>。{esc(summary["grade_reason"])}
+          </div>
+          <div class="two-col">
+            <div class="callout callout-green">
+              <div class="callout-title">最有价值的证据</div>
+              <div>{esc(summary["key_evidence"])}</div>
+            </div>
+            <div class="callout callout-amber">
+              <div class="callout-title">最大缺口</div>
+              <div>{esc(summary["biggest_gap"])}</div>
+            </div>
+          </div>
+          <div class="callout">
+            <div class="callout-title">下一步动作</div>
+            <ol class="next-steps">{next_actions_html}</ol>
+          </div>
+          <div class="stat-bar"><span class="stat-label">证据状态统计：</span>{stat_pills}</div>
+          {coverage_html}
+        </section>
+        """
+    ]
 
     if data["inquiry_facts"]:
-        lines.extend(["", "## 询盘原文要点", "", "以下来自用户提供的询盘材料，只代表对方的说法，不等于第三方核实。", ""])
-        lines.extend(bullet(data["inquiry_facts"]))
+        sections.append(
+            f"""
+            <section class="card" id="inquiry">
+              <div class="card-header"><span class="sec-num">询盘</span><h2>询盘原文要点</h2></div>
+              <div class="callout callout-blue">
+                <div class="callout-title">以下来自用户提供的询盘材料，只代表对方的说法，不等于第三方核实</div>
+                {render_bullet_list(data["inquiry_facts"])}
+              </div>
+            </section>
+            """
+        )
 
     if v2:
-        lines.extend(["", f"## 1. {DIMENSIONS['d1_entity']}", "", f"- 主体：{subject['company_name']}"])
-        lines.append(f"- 国家或地区：{subject['country'] or '待确认'}")
-        lines.append(f"- 官网：{subject['website'] or '待确认'}")
+        d1_cards = [
+            ("主体名称", esc(subject["company_name"])),
+            ("国家或地区", esc(subject["country"] or "待确认")),
+            ("官网", html_link(subject["website"], subject["website"]) if subject["website"] else "待确认"),
+        ]
         if subject["registration_id"]:
-            lines.append(f"- 注册号：{subject['registration_id']}")
-        append_dimension_claims(lines, data, "d1_entity")
-
-    lines.extend(
-        [
-            "",
-            f"## 2. {DIMENSIONS['d2_business']}" if v2 else "## 主体与业务",
-            "",
-            f"- 实际业务：{business['actual_business']}",
-            f"- 客户角色：{business['customer_role']}",
-        ]
-    )
-    if v2:
-        append_dimension_claims(lines, data, "d2_business")
-        lines.extend(["", f"## 3. {DIMENSIONS['d3_product_fit']}", ""])
-    lines.append("- 与我方产品的匹配点：")
-    lines.extend(f"    - {value}" for value in business["match_points"] or ["未发现明确匹配点"])
-    lines.append("- 不匹配或待确认：")
-    lines.extend(f"    - {value}" for value in business["gaps"] or ["未记录"])
-
-    if v2:
-        append_dimension_claims(lines, data, "d3_product_fit")
-    lines.extend(
-        [
-            "",
-            f"## 4. {DIMENSIONS['d4_procurement']}" if v2 else "## 进口与采购信号",
-            "",
-            f"结论：{imports['finding']}",
-            "",
-            f"中国来源：{CHINA_ORIGIN[imports['china_origin']]}",
-            "",
-            "| 数据源 | 结果 | 覆盖范围 |",
-            "|---|---|---|",
-        ]
-    )
-    for source in imports["sources"]:
-        lines.append(
-            f"| {link(source['name'], source['url'])} | {IMPORT_RESULTS[source['result']]} | {cell(source['coverage'])} |"
+            d1_cards.append(("注册号", f'<span class="num">{esc(subject["registration_id"])}</span>'))
+        d1_kv = "".join(
+            f'<div class="kv-box"><div class="kv-k">{esc(k)}</div><div class="kv-v">{v}</div></div>'
+            for k, v in d1_cards
         )
+        sections.append(
+            f"""
+            <section class="card" id="d1">
+              <div class="card-header"><span class="sec-num">01</span><h2>{esc(DIMENSIONS["d1_entity"])}</h2></div>
+              <div class="kv-grid">{d1_kv}</div>
+              {render_dimension_claims(data, "d1_entity")}
+            </section>
+            """
+        )
+
+    # D2 Business (& D3 Match)
+    d2_title = DIMENSIONS["d2_business"] if v2 else "主体与业务"
+    d2_badge = "02" if v2 else "业务"
+    d2_kv = (
+        '<div class="kv-grid">'
+        f'<div class="kv-box"><div class="kv-k">实际业务</div><div class="kv-v">{esc(business["actual_business"])}</div></div>'
+        f'<div class="kv-box"><div class="kv-k">客户角色</div><div class="kv-v">{esc(business["customer_role"])}</div></div>'
+        "</div>"
+    )
+    match_block = (
+        '<div class="two-col">'
+        '<div class="callout callout-green">'
+        '<div class="callout-title">与我方产品的匹配点</div>'
+        f'{render_bullet_list(business["match_points"], "未发现明确匹配点")}'
+        "</div>"
+        '<div class="callout callout-amber">'
+        '<div class="callout-title">不匹配或待确认</div>'
+        f'{render_bullet_list(business["gaps"], "未记录")}'
+        "</div>"
+        "</div>"
+    )
+    if v2:
+        sections.append(
+            f"""
+            <section class="card" id="d2">
+              <div class="card-header"><span class="sec-num">{d2_badge}</span><h2>{esc(d2_title)}</h2></div>
+              {d2_kv}
+              {render_dimension_claims(data, "d2_business")}
+            </section>
+            <section class="card" id="d3">
+              <div class="card-header"><span class="sec-num">03</span><h2>{esc(DIMENSIONS["d3_product_fit"])}</h2></div>
+              {match_block}
+              {render_dimension_claims(data, "d3_product_fit")}
+            </section>
+            """
+        )
+    else:
+        sections.append(
+            f"""
+            <section class="card" id="d2">
+              <div class="card-header"><span class="sec-num">{d2_badge}</span><h2>{esc(d2_title)}</h2></div>
+              {d2_kv}
+              {match_block}
+            </section>
+            """
+        )
+
+    # D4 Procurement
+    d4_title = DIMENSIONS["d4_procurement"] if v2 else "进口与采购信号"
+    d4_badge = "04" if v2 else "采购"
+    imp_source_rows = "".join(
+        "<tr>"
+        f"<td>{html_link(src['name'], src['url'])}</td>"
+        f"<td>{esc(IMPORT_RESULTS[src['result']])}</td>"
+        f"<td>{esc_or_dash(src['coverage'])}</td>"
+        "</tr>"
+        for src in imports["sources"]
+    )
+    suppliers_html = ""
     if imports["suppliers"]:
-        lines.extend(["", "| 已有交易记录的供应商 | 国家 | 证据 | 最近日期 | 来源 |", "|---|---|---|---|---|"])
-        for supplier in imports["suppliers"]:
-            lines.append(
-                f"| {cell(supplier['name'])} | {cell(supplier['country'])} | {cell(supplier['evidence'])} | "
-                f"{cell(supplier['last_seen'])} | {link(supplier['source_name'], supplier['source_url'])} |"
-            )
-    lines.extend(
-        [
-            "",
-            "提示：有进口资格不等于实际进口过；查不到记录不等于没有采购；历史供应商不等于这次的竞争对手。",
-        ]
-    )
-    if v2:
-        append_dimension_claims(lines, data, "d4_procurement")
-    lines.extend(["", f"## 5. {DIMENSIONS['d5_contacts']}" if v2 else "## 联系人与决策链", ""])
-    if contact_limited:
-        lines.extend(["- **触达渠道覆盖受限**", ""])
-    if data["decision_chain"]:
-        lines.extend(["| 姓名 | 职位 | 采购中的角色 | 状态 | 来源 |", "|---|---|---|---|---|"])
-        for person in data["decision_chain"]:
-            source = link(person["source_title"], person["source_url"])
-            lines.append(
-                f"| {cell(person['name'] or '未找到姓名')} | {cell(person['title'])} | {cell(person['purchase_role'])} | "
-                f"{STATUS_LABELS[person['status']]} | {source} |"
-            )
-    else:
-        lines.append("- 未找到可核验的决策链信息。")
-    lines.extend(["", "公开联系方式：", ""])
-    if data["contacts"]:
-        for contact in data["contacts"]:
-            label = " / ".join(value for value in (contact["name"], contact["role"]) if value) or "未标注姓名"
-            parts = [value for value in (contact["email"], contact["phone"]) if value]
-            if contact["social_url"]:
-                parts.append(link(social_label(contact["social_url"]), contact["social_url"]))
-            details = "；".join(parts)
-            status_label = CONTACT_STATUSES[contact["status"]]
-            meta_parts = [link("来源", contact["source_url"])]
-            if contact["verified_how"]:
-                meta_parts.append(f"核验：{contact['verified_how']}")
-            if contact["checked_at"]:
-                meta_parts.append(f"核查日期：{contact['checked_at']}")
-            lines.append(f"- {label}（{status_label}）：{details}（{'；'.join(meta_parts)}）")
-    else:
-        lines.append("- 未发现可核验的公开联系方式。")
-
-    if contact_check["observed_email_pattern"]:
-        lines.extend(
-            [
-                "",
-                f"- 企业邮箱规律备注（仅供人工验证，未写入正式联系表）：{contact_check['observed_email_pattern']}",
-            ]
+        sup_rows = "".join(
+            "<tr>"
+            f'<td class="col-topic">{esc(sup["name"])}</td>'
+            f'<td>{esc_or_dash(sup["country"])}</td>'
+            f'<td>{esc(sup["evidence"])}</td>'
+            f'<td class="num col-date">{esc_or_dash(sup["last_seen"])}</td>'
+            f'<td>{html_link(sup["source_name"], sup["source_url"])}</td>'
+            "</tr>"
+            for sup in imports["suppliers"]
         )
-    if contact_check["manual_queries"]:
-        lines.extend(["", "可直接复制到 Google 的 X-Ray 搜索词：", "", "```text"])
-        lines.extend(contact_check["manual_queries"])
-        lines.append("```")
+        suppliers_html = (
+            '<div class="sub-block"><div class="sub-title">已有交易记录的供应商</div>'
+            '<div class="table-wrap"><table class="data-table">'
+            "<thead><tr><th>供应商</th><th>国家</th><th>证据</th><th>最近日期</th><th>来源</th></tr></thead>"
+            f"<tbody>{sup_rows}</tbody></table></div></div>"
+        )
+    sections.append(
+        f"""
+        <section class="card" id="d4">
+          <div class="card-header"><span class="sec-num">{d4_badge}</span><h2>{esc(d4_title)}</h2></div>
+          <div class="kv-grid">
+            <div class="kv-box"><div class="kv-k">采购与进口结论</div><div class="kv-v">{esc(imports["finding"])}</div></div>
+            <div class="kv-box"><div class="kv-k">中国来源</div><div class="kv-v">{esc(CHINA_ORIGIN[imports["china_origin"]])}</div></div>
+          </div>
+          <div class="sub-block">
+            <div class="sub-title">已查数据源与覆盖范围</div>
+            <div class="table-wrap"><table class="data-table">
+              <thead><tr><th>数据源</th><th>结果</th><th>覆盖范围</th></tr></thead>
+              <tbody>{imp_source_rows}</tbody>
+            </table></div>
+          </div>
+          {suppliers_html}
+          <div class="hint-bar">提示：有进口资格不等于实际进口过；查不到记录不等于没有采购；历史供应商不等于这次的竞争对手。</div>
+          {render_dimension_claims(data, "d4_procurement") if v2 else ""}
+        </section>
+        """
+    )
 
-    if v2:
-        append_dimension_claims(lines, data, "d5_contacts")
-    lines.extend(["", f"## 6. {DIMENSIONS['d6_risk']}" if v2 else "## 风险事项", ""])
+    # D5 Contacts & Decision Chain
+    d5_title = DIMENSIONS["d5_contacts"] if v2 else "联系人与决策链"
+    d5_badge = "05" if v2 else "触达"
+    limited_banner = (
+        '<div class="callout callout-amber" style="margin-bottom:14px;"><strong>触达渠道覆盖受限</strong>：本次公开社媒或邮箱检索受到限流/访问限制。</div>'
+        if contact_limited
+        else ""
+    )
+
+    # Highlighted public emails quick list
+    seen_emails: set[str] = set()
+    email_chips: list[str] = []
+    for contact in data["contacts"]:
+        em = contact["email"].strip()
+        if em and em.lower() not in seen_emails:
+            seen_emails.add(em.lower())
+            who = " / ".join(v for v in (contact["name"], contact["role"]) if v)
+            email_chips.append(render_email_chip(em, who))
+    if email_chips:
+        email_panel_html = (
+            '<div class="email-panel">'
+            f'<div class="email-panel-title">已整理公开邮箱（共 {len(email_chips)} 个，点击即可复制）</div>'
+            f'<div class="email-chips">{"".join(email_chips)}</div>'
+            "</div>"
+        )
+    else:
+        email_panel_html = (
+            '<div class="hint-bar" style="margin-top:0;margin-bottom:14px;">'
+            "本次公开渠道未查到可直接公开核验的企业邮箱（详见下方联系方式明细或邮箱规律备注）。"
+            "</div>"
+        )
+
+    if data["decision_chain"]:
+        dc_rows = "".join(
+            "<tr>"
+            f'<td class="col-topic">{esc(person["name"] or "未找到姓名")}</td>'
+            f'<td>{esc_or_dash(person["title"])}</td>'
+            f'<td>{esc(person["purchase_role"])}</td>'
+            f'<td class="col-status">{status_pill(person["status"], STATUS_LABELS, "st")}</td>'
+            f'<td>{html_link(person["source_title"], person["source_url"])}</td>'
+            "</tr>"
+            for person in data["decision_chain"]
+        )
+        chain_html = (
+            '<div class="sub-block"><div class="sub-title">决策链</div>'
+            '<div class="table-wrap"><table class="data-table">'
+            "<thead><tr><th>姓名</th><th>职位</th><th>采购中的角色</th><th>状态</th><th>来源</th></tr></thead>"
+            f"<tbody>{dc_rows}</tbody></table></div></div>"
+        )
+    else:
+        chain_html = '<div class="sub-block"><div class="sub-title">决策链</div><p class="empty-note">未找到可核验的决策链信息。</p></div>'
+
+    if data["contacts"]:
+        c_rows: list[str] = []
+        for contact in data["contacts"]:
+            who = " / ".join(v for v in (contact["name"], contact["role"]) if v) or "未标注姓名"
+            if contact["email"]:
+                safe_em = esc(contact["email"])
+                email_cell = (
+                    f'<a class="ext-link" href="mailto:{safe_em}">{safe_em}</a> '
+                    f'<button type="button" class="copy-btn" data-copy="{safe_em}">复制</button>'
+                )
+            else:
+                email_cell = "—"
+            social_cell = (
+                html_link(social_label(contact["social_url"]), contact["social_url"])
+                if contact["social_url"]
+                else "—"
+            )
+            verify_meta = []
+            if contact["verified_how"]:
+                verify_meta.append(esc(contact["verified_how"]))
+            if contact["checked_at"]:
+                verify_meta.append(f'<span class="num">{esc(contact["checked_at"])}</span>')
+            verify_cell = (
+                status_pill(contact["status"], CONTACT_STATUSES, "st")
+                + (f'<div class="muted" style="font-size:12px;margin-top:3px;">{" · ".join(verify_meta)}</div>' if verify_meta else "")
+            )
+            c_rows.append(
+                "<tr>"
+                f'<td class="col-topic">{esc(who)}</td>'
+                f"<td>{email_cell}</td>"
+                f'<td class="num">{esc_or_dash(contact["phone"])}</td>'
+                f"<td>{social_cell}</td>"
+                f"<td>{verify_cell}</td>"
+                f'<td>{html_link("来源", contact["source_url"])}</td>'
+                "</tr>"
+            )
+        contacts_html = (
+            '<div class="sub-block"><div class="sub-title">公开联系方式明细（同步导出至 public-contacts.csv）</div>'
+            '<div class="table-wrap"><table class="data-table">'
+            "<thead><tr><th>姓名 / 角色</th><th>公开邮箱</th><th>电话</th><th>社媒主页</th><th>核验状态</th><th>来源</th></tr></thead>"
+            f"<tbody>{''.join(c_rows)}</tbody></table></div></div>"
+        )
+    else:
+        contacts_html = '<div class="sub-block"><div class="sub-title">公开联系方式明细</div><p class="empty-note">未发现可核验的公开联系方式。</p></div>'
+
+    pattern_html = (
+        f'<div class="hint-bar"><strong>企业邮箱规律备注</strong>（仅供人工验证，未写入正式联系表）：{esc(contact_check["observed_email_pattern"])}</div>'
+        if contact_check["observed_email_pattern"]
+        else ""
+    )
+    sections.append(
+        f"""
+        <section class="card" id="d5">
+          <div class="card-header"><span class="sec-num">{d5_badge}</span><h2>{esc(d5_title)}</h2></div>
+          {limited_banner}
+          {email_panel_html}
+          {chain_html}
+          {contacts_html}
+          {pattern_html}
+          {render_dimension_claims(data, "d5_contacts") if v2 else ""}
+        </section>
+        """
+    )
+
+    # D6 Risks
+    d6_title = DIMENSIONS["d6_risk"] if v2 else "风险事项"
+    d6_badge = "06" if v2 else "风险"
     if data["risk_flags"]:
-        for risk in data["risk_flags"]:
-            source = f"（{link('来源', risk['source_url'])}）" if risk["source_url"] else ""
-            lines.append(f"- **{RISK_LABELS[risk['severity']]}**｜{risk['issue']}：{risk['evidence']}{source}")
+        risk_items = "".join(
+            '<div class="risk-item">'
+            f'<span class="pill risk-{esc(risk["severity"])}">{esc(RISK_LABELS[risk["severity"]])}</span>'
+            '<div class="risk-body">'
+            f'<div class="risk-issue">{esc(risk["issue"])}</div>'
+            f'<div class="risk-ev">{esc(risk["evidence"])}'
+            + (f'（{html_link("来源", risk["source_url"])}）' if risk["source_url"] else "")
+            + "</div></div></div>"
+            for risk in data["risk_flags"]
+        )
+        risks_html = f'<div class="risk-list">{risk_items}</div>'
     else:
-        lines.append("- 暂未记录明确风险；这不等于不存在风险。")
+        risks_html = '<p class="empty-note">暂未记录明确风险；这不等于不存在风险。</p>'
+    sections.append(
+        f"""
+        <section class="card" id="d6">
+          <div class="card-header"><span class="sec-num">{d6_badge}</span><h2>{esc(d6_title)}</h2></div>
+          {risks_html}
+          {render_dimension_claims(data, "d6_risk") if v2 else ""}
+        </section>
+        """
+    )
 
-    if v2:
-        append_dimension_claims(lines, data, "d6_risk")
-    else:
-        lines.extend(["", "## 事实与证据", ""])
-        append_claims(lines, data["claims"])
+    if not v2:
+        sections.append(
+            f"""
+            <section class="card" id="claims">
+              <div class="card-header"><span class="sec-num">证据</span><h2>事实与证据</h2></div>
+              {render_claims_table(data["claims"])}
+            </section>
+            """
+        )
 
-    lines.extend(["", "## 待确认事项", ""])
-    lines.extend(bullet(data["unknowns"]))
+    # Unknowns
+    sections.append(
+        f"""
+        <section class="card" id="unknowns">
+          <div class="card-header"><span class="sec-num">缺口</span><h2>待确认事项</h2></div>
+          {render_bullet_list(data["unknowns"])}
+        </section>
+        """
+    )
 
+    # First contact
     if data["first_contact"]:
         first = data["first_contact"]
-        lines.extend(["", "## 第一次沟通", "", f"- 本次只推进：{first['goal']}", "- 可以写进邮件的事实："])
-        lines.extend(f"    - {value}" for value in first["usable_facts"] or ["未记录"])
-        lines.append("- 不能写进邮件的内容：")
-        lines.extend(f"    - {value}" for value in first["avoid"] or ["未记录"])
+        sections.append(
+            f"""
+            <section class="card" id="first-contact">
+              <div class="card-header"><span class="sec-num">沟通</span><h2>第一次沟通建议</h2></div>
+              <div class="summary-lead"><strong>本次只推进一个目标：</strong>{esc(first["goal"])}</div>
+              <div class="two-col">
+                <div class="callout callout-green">
+                  <div class="callout-title">可以写进邮件的事实（有来源）</div>
+                  {render_bullet_list(first["usable_facts"])}
+                </div>
+                <div class="callout callout-red">
+                  <div class="callout-title">不能写进邮件的内容</div>
+                  {render_bullet_list(first["avoid"])}
+                </div>
+              </div>
+            </section>
+            """
+        )
 
-    lines.append("")
-    return "\n".join(lines)
+    title_text = f"{subject['company_name']} 客户背景调查报告"
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{esc(title_text)}</title>
+  <style>{REPORT_CSS}</style>
+</head>
+<body>
+  <nav class="topbar" aria-label="报告目录">
+    <div class="topbar-inner">
+      <div class="nav-links">{nav_html}</div>
+      <button type="button" class="print-btn" onclick="window.print()">打印 / 另存为 PDF</button>
+    </div>
+  </nav>
+  <main class="page">
+    <header class="hero">
+      <div class="hero-top">
+        <div>
+          <div class="hero-eyebrow">Customer Due Diligence Report · 外贸 B2B 客户背景调查</div>
+          <h1>{esc(subject["company_name"])}</h1>
+        </div>
+        <div class="grade-box grade-{esc(summary["grade"])}">
+          <span class="grade-letter">{esc(summary["grade"])}</span>
+          <span>{esc(GRADES[summary["grade"]])}</span>
+        </div>
+      </div>
+      <div class="hero-meta">{meta_html}</div>
+      {disambig_warn}
+    </header>
+    {"".join(sections)}
+    <footer class="footer">
+      本报告基于公开信息与用户提供材料整理，仅供外贸开发优先级评估，不构成信用评级或法律合规意见；对外转发前请清理联系人等个人信息。
+    </footer>
+  </main>
+  <script>{REPORT_JS}</script>
+</body>
+</html>
+"""
 
 
 def write_contacts(path: Path, contacts: list[dict]) -> None:
@@ -907,12 +1714,12 @@ def main() -> int:
         raw = json.loads(args.input.read_text(encoding="utf-8"))
         data = validate(raw)
         args.out_dir.mkdir(parents=True, exist_ok=True)
-        (args.out_dir / "customer-background.md").write_text(build_report(data), encoding="utf-8")
+        (args.out_dir / "customer-background.html").write_text(build_report(data), encoding="utf-8")
         write_contacts(args.out_dir / "public-contacts.csv", data["contacts"])
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    print(f"已生成：{args.out_dir / 'customer-background.md'}")
+    print(f"已生成：{args.out_dir / 'customer-background.html'}")
     print(f"已生成：{args.out_dir / 'public-contacts.csv'}")
     return 0
 

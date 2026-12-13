@@ -2,6 +2,17 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.1.0] - 2026-12-13
+
+### 新增
+
+- **离线单文件 HTML 商务报告（`customer-background.html`）**：零第三方依赖，纯 Python 标准库生成精致商业尽调报告；双击浏览器即可阅读，内置顶部章节导航、A/B/C 分级徽章、6×2 覆盖状态色标、**公开邮箱高亮汇总与一键复制按钮**，以及右上角「打印 / 另存为 PDF」按钮（含 `@media print` A4 打印分页样式）。
+
+### 变更
+
+- **交付物升级**：`scripts/background_report.py` 改为直接生成 `customer-background.html` + `public-contacts.csv`，不再输出 `customer-background.md`。
+- **禁止输出 Google 搜索指令代替实际检索**：明确要求 D5 中的 LinkedIn（采购/供应链 + 高管/老板）、Facebook 及 `"@域名"` / PDF 公开邮箱反查全部由 AI 自行拆词执行，并将查到的全部公开邮箱、电话和社媒主页去重整理进 `contacts` 与 `public-contacts.csv`；报告不再渲染 `contact_check.manual_queries`（校验层保留向后兼容），并从 `assets/input-template.json` 移除 `manual_queries` 模板字段。
+
 ## [2.0.0] - 2026-12-09
 
 ### 新增

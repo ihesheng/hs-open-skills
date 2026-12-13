@@ -53,7 +53,7 @@ python3 scripts/profile_store.py show --id <card_id>
 2. **D2 实际业务与商业角色（`d2_business`）**：客户实际做什么、产业链角色、规模与展会/行业案例等客观业务事实（独立于我方产品卡）。
 3. **D3 产品与目标客户匹配（`d3_product_fit`）**：对照本次选定产品卡，核对规格/工艺/用途匹配点、不匹配点、目标市场与 `exclude` 排除项。
 4. **D4 需求与采购实绩（`d4_procurement`）**：当前询盘/招标需求、公司名与产品名/HS 编码双路海关检索、中国来源与历史供应商；**严禁因网站需登录就直接标 `login_required` 放弃**，必须先用免登录 Google X-Ray 扫 Volza / ImportGenius / ImportInfo / Panjiva 等海关公开收录页，并记录每个数据源的覆盖范围。
-5. **D5 决策链与公开触达（`d5_contacts`）**：按 [关键联系人查找方法](references/contact-discovery.md) 完成官网/地图官方触点 + **LinkedIn 与 Facebook 短词拆词多轮 X-Ray 深挖具体负责人主页**（默认搜索不给原始 URL 时必须换能返回原始链接的搜索工具或拆词重搜，除非确无公开账号否则不轻易收手）+ `"@域名"`/PDF 公开邮箱反查；在 `contact_check.sources` 与 `coverage_matrix.d5_contacts` 如实留痕，区分采购链角色并做同人核验。
+5. **D5 决策链与公开触达（`d5_contacts`）**：按 [关键联系人查找方法](references/contact-discovery.md) 由 AI 自行完成官网/地图官方触点 + **LinkedIn（采购/供应链与高管/老板）和 Facebook 短词拆词多轮 X-Ray 深挖具体负责人主页**（默认搜索不给原始 URL 时必须换能返回原始链接的搜索工具或拆词重搜，除非确无公开账号否则不轻易收手）+ `"@域名"` / `site:域名` / PDF 全网公开邮箱反查，**将查到的所有公开邮箱、电话与社媒主页去重整理进 `contacts` 与 `public-contacts.csv`**；**禁止以输出 Google 搜索指令代替实际搜索，报告默认不输出搜索指令**。在 `contact_check.sources` 与 `coverage_matrix.d5_contacts` 如实留痕，区分采购链角色并做同人核验。
 6. **D6 风险与交易约束（`d6_risk`）**：制裁/诉讼/存续状态筛查，以及按入口核对发件域错配、付款异常、产品卡 `risk_policy` 禁做地区与前置核查项；只提示风险，建议人工复核。
 7. **综合分级与第一次沟通**：基于六维证据给出 A/B/C 开发优先级（A 优先人工开发、B 先补证据再决定、C 暂不投入）；A、B 级写出第一次沟通只推进的一个目标。
 
@@ -80,9 +80,9 @@ python3 scripts/validate_input.py --input <调查数据.json>
 python3 scripts/background_report.py --input <调查数据.json> --out-dir <输出目录>
 ```
 
-校验失败时按提示修改数据，不要为了通过校验而删掉真实的不确定性。生成后按 [交付前检查](references/quality-checklist.md) 自查，再把 `customer-background.md` 和 `public-contacts.csv` 交给用户，并在对话里用三五句话说清分级、最大缺口和下一步。
+校验失败时按提示修改数据，不要为了通过校验而删掉真实的不确定性。生成后按 [交付前检查](references/quality-checklist.md) 自查，再把 `customer-background.html`（离线单文件网页报告，双击浏览器直接阅读，右上角支持一键打印/另存为 PDF）和 `public-contacts.csv` 交给用户（不再生成 `.md` 报告），并在对话里用三五句话说清分级、最大缺口和下一步。
 
-不能运行脚本时，按 [报告格式](references/report-format.md) 手写同样结构的报告，标题下注明“未执行脚本校验”。
+不能运行脚本时，按 [报告格式](references/report-format.md) 同样结构整理交付，标题下注明“未执行脚本校验”。
 
 ## 边界
 

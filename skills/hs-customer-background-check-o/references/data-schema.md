@@ -63,7 +63,7 @@
 |---|---|
 | `sources`* | 查过的找人渠道数组，至少包含 3 类：`website`（官网/地图）、社媒 X-Ray（`linkedin_xray` 或 `facebook_or_social`）、`domain_email_dork`（`"@域名"`/PDF 公开邮箱反查）。每条：`channel`*、`query`*、`result`*（`hit`/`no_hit`/`blocked`/`login_required`/`unavailable`）、`notes` |
 | `observed_email_pattern` | 可选。仅在查到公开员工企业邮箱时备注命名规律（注明样本与来源），仅供人工用验邮工具验证，不写入 `contacts` |
-| `manual_queries` | 可选文字数组。可直接复制到 Google 浏览器的完整 X-Ray / Dork 搜索词 |
+| `manual_queries` | 已弃用（仅保留校验向后兼容，默认留空/省略，不再渲染到正式报告；检索须由 AI 自行执行并整理结果，不得向用户输出搜索指令） |
 
 `channel` 取值：`website` 官网与地图；`linkedin_xray` 领英 X-Ray；`facebook_or_social` Facebook 或其他社媒；`domain_email_dork` 全网公开邮箱/PDF 反查；`directory_or_filing` 展会/协会/工商名录；`other` 其他公开渠道。
 

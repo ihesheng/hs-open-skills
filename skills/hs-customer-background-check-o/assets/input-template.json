@@ -67,8 +67,7 @@
         "notes": ""
       }
     ],
-    "observed_email_pattern": "",
-    "manual_queries": []
+    "observed_email_pattern": ""
   },
   "decision_chain": [],
   "claims": [

@@ -18,7 +18,7 @@
 
 ## 第 2 层：Google X-Ray 社媒找人（必查，D5 复核位核心）
 
-**硬性要求**：联系人和决策链**必须**通过 Google X-Ray 在 LinkedIn 和 Facebook 上深挖目标公司的具体负责人页面（用“公司名及变体 + 采购/进口/供应链/管理层职位”**拆成短词分次多轮检索**，严禁把一堆 `OR` 塞进一条查询敷衍了事），不能只停留在官网高管名单。**除非目标公司确实没有任何人在 LinkedIn 和 Facebook 上有公开注册资料或账号，否则不要轻易收手**；如果当前默认搜索工具只返回摘要不给具体个人主页链接，**必须**拆词重搜并优先切换能返回原始搜索结果 URL 的搜索工具，直到拿到真实个人主页链接；若多轮深挖后确实无公开资料或遭遇限流，才如实记录为 `no_hit` 或 `blocked` 并提供可手动复制的 `manual_queries`，严禁编造人物或主页。
+**硬性要求**：联系人和决策链**必须**由 AI 自行通过 Google X-Ray 在 LinkedIn 和 Facebook 上深挖目标公司的具体负责人页面（用“公司名及变体 + 采购/进口/供应链/管理层职位”**拆成短词分次多轮检索**，严禁把一堆 `OR` 塞进一条查询敷衍了事），不能只停留在官网高管名单。**除非目标公司确实没有任何人在 LinkedIn 和 Facebook 上有公开注册资料或账号，否则不要轻易收手**；如果当前默认搜索工具只返回摘要不给具体个人主页链接，**必须**拆词重搜并优先切换能返回原始搜索结果 URL 的搜索工具，直到拿到真实个人主页链接；若多轮深挖后确实无公开资料或遭遇限流，才如实记录为 `no_hit` 或 `blocked`，严禁编造人物或主页，也**严禁把搜索指令丢给用户代替自己搜索**。
 
 > **脚本硬门禁（v2）**：凡将 `linkedin_xray` 或 `facebook_or_social` 记为 `hit`，必须在 `contacts[].social_url` 或 `decision_chain[].source_url` 中至少落盘一条对应的真实社媒主页链接，否则校验直接拦截（杜绝“口头写 `hit` 却没交出真实主页 URL”）。
 
@@ -42,25 +42,24 @@
 
 > 非英语市场可补充当地语言职位词（如西语 `compras / importaciones`、德语 `Einkauf / Geschäftsführer`、法语 `achats / approvisionnement`），德语区可补充 `site:xing.com`。
 
-### 2.3 两套搜索写法（AI 执行 vs. 浏览器人工）
+### 2.3 AI 必跑的拆词检索写法（自行执行并整理结果，禁止吐搜索指令）
 
-**关键实战经验**：很多 AI 联网搜索工具不擅长一次解析过长的多组 `OR` 布尔语法（容易返回语法说明或漏结果）。因此分两种写法：
+**核心原则**：用户调用本 Skill 是让 AI **帮自己搜完并整理出有哪些邮箱和负责人**，不是让 AI 生成一堆 Google 搜索语法让用户自己去搜。因此以下四组检索全部由 AI 自行拆分执行，**默认严禁把搜索指令输出到报告正文或对话里**：
 
-1. **AI 执行时——短词拆分、分次查询**：
+1. **领英采购 / 供应链（短词分次查询）**：
    - `site:linkedin.com/in "公司简称" buyer`
    - `site:linkedin.com/in "公司简称" purchasing`
    - `site:linkedin.com/in "公司简称" procurement OR sourcing`
-   - `site:linkedin.com/in "公司简称" "supply chain"`
+   - `site:linkedin.com/in "公司简称" "materials manager" OR "supply chain"`
+2. **领英高管 / 老板（短词分次查询）**：
    - `site:linkedin.com/in "公司简称" CEO OR president OR owner`
-   - `site:facebook.com "公司简称" purchasing OR buyer OR contact`
+   - `site:linkedin.com/in "公司简称" "managing director" OR "VP operations"`
+3. **Facebook 找人 / 联系方式**：
+   - `site:facebook.com "公司简称" purchasing OR buyer`
+   - `site:facebook.com "公司简称" contact OR email`
+4. **被限流或无结果时的降级补搜**：
    - 如果 `site:` 语法被搜索引擎限流或无结果，改用自然关键词补搜：`"公司简称" purchasing manager linkedin`、`"公司简称" buyer linkedin`、`"<官网高管姓名>" "<公司简称>" linkedin`。
-2. **写入报告 `contact_check.manual_queries`——给业务员一键粘贴到 Google 浏览器的完整 X-Ray 语法**：
-   - 领英采购/供应链：
-     `site:linkedin.com/in/ ("公司全称" OR "公司简称") (buyer OR purchasing OR procurement OR sourcing OR "supply chain" OR import OR "category manager") -jobs -hiring -careers`
-   - 领英高管/老板：
-     `site:linkedin.com/in/ ("公司全称" OR "公司简称") (CEO OR founder OR owner OR president OR "managing director" OR "VP") -jobs -hiring -careers`
-   - Facebook：
-     `site:facebook.com ("公司全称" OR "公司简称") (buyer OR purchasing OR procurement OR contact OR email)`
+   - 搜完后直接把命中的负责人姓名、职位、社媒主页和公开邮箱/电话整理写入 `decision_chain` 与 `contacts`；仅在 `contact_check.sources` 中记录检索留痕（不展示为给用户的搜索指令）。
 
 ### 2.4 个人主页与同人核验
 
@@ -70,18 +69,21 @@
 
 ---
 
-## 第 3 层：Google Dork 全网公开邮箱与电话反查（必查）
+## 第 3 层：Google Dork 全网公开邮箱与电话反查（AI 必查并汇总全部公开邮箱）
 
-用公司官网域名（例如 `example.com`）全网反查公开发布的工作邮箱和电话；**如果品牌站与母公司/集团站域名不同，两个域名都要反查**（不少外贸买家对外展示品牌域名，内部真实企业邮箱用的是集团域名）：
+由 AI 自行用公司官网域名（例如 `example.com`）全网反查公开发布的工作邮箱和电话；**如果品牌站与母公司/集团站域名不同，两个域名都要反查**（不少外贸买家对外展示品牌域名，内部真实企业邮箱用的是集团域名）：
 
-1. **同域名邮箱反查**：
+1. **同域名邮箱反查（AI 自行执行）**：
    - `"@example.com"`
+   - `"@example.com" email OR contact OR quote OR RFQ`
    - `site:example.com ("@" OR email OR mail OR contact OR phone OR tel)`
 2. **PDF 文档与新闻稿反查**（产品手册、展会资料、会议嘉宾简介、招标/合规文件常留真实工作邮箱）：
    - `filetype:pdf "公司简称" ("@example.com" OR email OR tel)`
    - `"已查到的高管或采购姓名" "example.com" OR "@example.com"`
 3. **第三方公开名录**：
    - 行业展会参展商/买家名录、行业协会会员页、新闻稿联系人、公开年报/监管披露、海关提单中的 Notify Party 信息。
+4. **统一汇总整理邮箱（必须交付结果，不是给搜索词）**：
+   - 将第 1–3 层查到的**全部公开邮箱**（含通用邮箱如 `sales@`、`info@`、`purchasing@` 以及公开披露的个人工作邮箱）去重后全部写入 `contacts`（同步导出到 `public-contacts.csv`），逐条标清对应姓名或部门/角色与来源链接；若某域名下公开邮箱为零，如实说明“已全网反查 `@域名` 及官网/PDF，未查到公开披露的邮箱”，不要用搜索指令敷衍。
 
 ---
 
