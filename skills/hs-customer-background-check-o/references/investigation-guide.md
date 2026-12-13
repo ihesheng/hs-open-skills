@@ -86,7 +86,7 @@
 
 1. **官网与地图深挖**：查 Team / Leadership / Contact / Suppliers / Press / PDF / 欧洲 Impressum，以及官网社媒图标与 Google Maps 公开电话。
 2. **社媒 X-Ray 找人（AI 自行执行）**：用公司名变体 + 采购/进口/供应链/老板职位词，拆成短词查 `site:linkedin.com/in` 和 `site:facebook.com`（德语区可补 `site:xing.com`），把查到的负责人主页和公开联系方式直接整理入表；**禁止以输出搜索指令代替实际搜索**。
-3. **全网公开邮箱与电话反查（AI 自行执行并汇总邮箱）**：用 `"@公司域名"`、`site:域名`、`filetype:pdf` 及展会/协会/新闻稿/工商年报反查公开工作联系方式，将命中的所有公开邮箱去重整理进 `contacts` 与 `public-contacts.csv`。
+3. **全网公开邮箱与电话反查（AI 自行执行并汇总邮箱）**：用 `"@公司域名"`、`site:域名`、`filetype:pdf` 及展会/协会/新闻稿/工商年报反查公开工作联系方式，将命中的所有公开邮箱去重整理进 `contacts`。
 4. **采购角色与同人核验**：区分提出需求、技术确认、比价下单、审批付款等角色；没有证据时不声称谁有最终决定权，询盘人自称职位记为 `self_reported`。找到个人主页后核对姓名、公司、职位/地区，对不上标为 `unverified` 或不绑定。
 5. **入表与边界**：`contacts` 收录公开工作邮箱、工作电话或个人职业/社媒主页链接（`social_url`），每条必须带 `source_url`。**不把猜测的邮箱写入 `contacts`**，不拼凑私人手机号或住址；若通过公开员工邮箱观察到企业邮箱规律，只记入 `contact_check.observed_email_pattern` 供人工验证。
 

@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import html
 import json
 import re
@@ -210,6 +209,7 @@ def validate_common(data: dict, *, v2: bool = False) -> dict:
         errors.append("subject.inquiry_email 不是有效邮箱")
     clean_subject = {
         "company_name": text(subject.get("company_name"), "subject.company_name", errors),
+        "short_name": text(subject.get("short_name"), "subject.short_name", errors, optional=True),
         "aliases": text_list(subject.get("aliases"), "subject.aliases", errors),
         "country": text(subject.get("country"), "subject.country", errors, optional=True),
         "website": website,
@@ -1559,7 +1559,7 @@ def render_report(data: dict, *, v2: bool) -> str:
                 "</tr>"
             )
         contacts_html = (
-            '<div class="sub-block"><div class="sub-title">公开联系方式明细（同步导出至 public-contacts.csv）</div>'
+            '<div class="sub-block"><div class="sub-title">公开联系方式明细</div>'
             '<div class="table-wrap"><table class="data-table">'
             "<thead><tr><th>姓名 / 角色</th><th>公开邮箱</th><th>电话</th><th>社媒主页</th><th>核验状态</th><th>来源</th></tr></thead>"
             f"<tbody>{''.join(c_rows)}</tbody></table></div></div>"
@@ -1697,30 +1697,51 @@ def render_report(data: dict, *, v2: bool) -> str:
 """
 
 
-def write_contacts(path: Path, contacts: list[dict]) -> None:
-    fields = ["name", "role", "email", "phone", "social_url", "status", "verified_how", "checked_at", "source_url"]
-    with path.open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(contacts)
+LEGAL_SUFFIX_RE = re.compile(
+    r"(?:,?\s+(?:co\.?\s*,?\s*ltd\.?|pte\.?\s*ltd\.?|pty\.?\s*ltd\.?|ltd\.?|limited|inc\.?|incorporated|"
+    r"corp\.?|corporation|l\.?l\.?c\.?|gmbh|ag|s\.a\.|s\.l\.|s\.r\.l\.|b\.v\.|plc|group|holdings?)"
+    r"|有限责任公司|股份有限公司|有限公司)+\s*$",
+    re.IGNORECASE,
+)
+UNSAFE_FILENAME_RE = re.compile(r'[\\/:*?"<>|\r\n\t]+')
+
+
+def derive_short_name(subject: dict, override: str = "") -> str:
+    candidate = override.strip() or str(subject.get("short_name") or "").strip()
+    if not candidate:
+        company = str(subject.get("company_name") or "").strip()
+        aliases = [str(a).strip() for a in subject.get("aliases") or [] if str(a).strip()]
+        shorter_aliases = [a for a in aliases if len(a) < len(company)]
+        if shorter_aliases:
+            candidate = min(shorter_aliases, key=len)
+        else:
+            stripped = LEGAL_SUFFIX_RE.sub("", company).strip(" ,.-")
+            candidate = stripped or company
+    cleaned = UNSAFE_FILENAME_RE.sub("-", candidate)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .-")
+    return cleaned or "客户"
+
+
+def report_filename(subject: dict, override: str = "") -> str:
+    return f"{derive_short_name(subject, override)}-客户背调报告.html"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="UTF-8 JSON investigation file")
     parser.add_argument("--out-dir", required=True, type=Path, help="Output directory")
+    parser.add_argument("--short-name", default="", help="Optional customer short name for output filename")
     args = parser.parse_args()
     try:
         raw = json.loads(args.input.read_text(encoding="utf-8"))
         data = validate(raw)
         args.out_dir.mkdir(parents=True, exist_ok=True)
-        (args.out_dir / "customer-background.html").write_text(build_report(data), encoding="utf-8")
-        write_contacts(args.out_dir / "public-contacts.csv", data["contacts"])
+        out_path = args.out_dir / report_filename(data["subject"], args.short_name)
+        out_path.write_text(build_report(data), encoding="utf-8")
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    print(f"已生成：{args.out_dir / 'customer-background.html'}")
-    print(f"已生成：{args.out_dir / 'public-contacts.csv'}")
+    print(f"已生成：{out_path}")
     return 0
 
 
