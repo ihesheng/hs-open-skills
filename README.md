@@ -7,7 +7,7 @@
 | [`hs-customer-background-check-o`](https://github.com/ihesheng/hs-open-skills/tree/main/skills/hs-customer-background-check-o) 客户背景调查 | 收到询盘、主动开发或复查老客户时，核实公司主体，判断与你的产品是否匹配，查进口记录和历史供应商，梳理决策链和风险，给出 A/B/C 开发优先级和第一次沟通要点 | 引导建立产品卡 |
 | [`hs-lc-expert-o`](https://github.com/ihesheng/hs-open-skills/tree/main/skills/hs-lc-expert-o) 信用证审核 | 审核信用证草稿、SWIFT 报文及交单文件，依据 UCP600 和 ISBP821 识别软条款、不符点、期限、运输、保险、银行、单据和合规风险，支持页级混合 PDF/OCR 提取、SWIFT 预检核算，默认输出自包含 HTML 审核报告（可选 Markdown 或 PDF） | 引导建立企业审证画像 |
 
-两个 Skill 都已移除特定企业、客户、银行、订单、本机路径和内部政策等私有信息。首次使用时，可在用户确认后把可复用的偏好（产品卡或审证画像）保存在用户自己的电脑上；不会把客户资料、调查结果、交易文件、账号、密码或密钥写入长期配置。
+两个 Skill 均为通用外贸工作流，不预设特定企业规则。首次使用时，可在你确认后把可复用的偏好（产品卡或审证画像）保存在自己的电脑上；不会把客户资料、调查结果、交易文件、账号、密码或密钥写入长期配置。
 
 ## 客户背景调查 Skill
 
