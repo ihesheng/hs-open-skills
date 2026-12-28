@@ -1,6 +1,4 @@
 interface:
-  display_name: "开源信用证审核"
-  short_description: "审核信用证草稿与交单文件，支持本机企业配置、批量PDF/OCR提取及Markdown/PDF报告"
-  default_prompt: "使用 $hs-lc-expert-o 审核这份信用证或交单文件；首次使用时先引导我建立企业审证配置。"
-policy:
-  allow_implicit_invocation: true
+  display_name: "HS开源信用证审核"
+  short_description: "审核国际贸易信用证草稿与交单，支持混合OCR与单文件HTML报告"
+  default_prompt: "请审核这份信用证草稿或交单文件，依据UCP600、ISBP821和我的企业审证配置识别风险与不符点，并输出自包含HTML审核报告。"

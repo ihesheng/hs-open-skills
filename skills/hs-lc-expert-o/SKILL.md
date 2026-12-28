@@ -1,6 +1,7 @@
 ---
 name: hs-lc-expert-o
-description: 审核国际贸易信用证草稿、SWIFT报文及信用证项下交单文件，依据UCP600和ISBP821识别软条款、不符点、期限、银行、运输、保险、单据和合规风险，支持批量PDF/OCR提取并输出Markdown或PDF报告。首次使用可建立本机企业审证配置；不把任何企业的银行、港口、公差或备货周期当作通用规则。
+version: 2.1.1
+description: 审核国际贸易信用证草稿、SWIFT报文及信用证项下交单文件，依据UCP600和ISBP821识别软条款、不符点、期限、银行、运输、保险、单据和合规风险，支持页级混合PDF/OCR提取、SWIFT预检核算，并默认输出自包含HTML审核报告（可选Markdown或PDF）。首次使用可建立本机企业审证配置；不把任何企业的银行、港口、公差或备货周期当作通用规则。
 ---
 
 # 开源信用证审核
@@ -36,14 +37,14 @@ python3 scripts/profile_store.py save --input <企业配置.json> --confirm
 - **UCP600 条款定位和稳定规则**：读取 [UCP600 索引](references/ucp600-index.md)。只有信用证明确表示适用 UCP 600 时，才将其作为约束依据。
 - **单据审核实务**：读取 [ISBP821 实务摘要](references/isbp821-practice.md)。ISBP 用于理解 UCP 600 下的国际标准银行实务，不应写成修改了信用证或 UCP。
 - **电子交单**：只有在信用证明确适用 eUCP 时才按 eUCP 处理。
-- **动态外部事实**：新版本、ICC Opinions、Technical Advisory Briefings、制裁、反洗钱、出口管制、银行状态和国家风险具有时效性，按 [联网核验规则](references/online-verification.md) 查询当前官方来源，并标明核查日期和适用法域。
+- **动态外部事实**：新版本、ICC Opinions、Technical Advisory Briefings、制裁、反洗钱、出口管制、银行状态和国家风险具有时效性，按 [联网核验规则](references/online-verification.md) 并行查询当前官方来源，并标明核查日期和适用法域。
 - 信用证明确修改或排除 UCP 条款时，以信用证文本为审核基线，同时报告其对受益人的风险。
 - 引用规则和条款时写到具体编号或段落，例如 `UCP600 14(c)`、`46A-3`、`47A-5`，不得只写“依据 UCP600”或笼统的 `Field 46A`。
 - 本 Skill 是业务风险辅助，不替代银行最终审单、律师意见或监管裁定。
 
 ## 文件提取（PDF / 扫描件）
 
-首次在一台 Windows 或 macOS 电脑上使用 PDF 提取或 PDF 报告脚本前，阅读 [跨平台运行环境](references/runtime.md)，并执行 `scripts/check_environment.py`。不要在审核过程中临时安装依赖；缺少依赖时先报告缺项并取得用户授权。
+首次在一台 Windows 或 macOS 电脑上使用 PDF 提取或报告渲染脚本前，阅读 [跨平台运行环境](references/runtime.md)，并执行 `scripts/check_environment.py`。不要在审核过程中临时安装依赖；缺少依赖时先报告缺项并取得用户授权。
 
 一次审核包含多个 PDF 时，运行：
 
@@ -55,7 +56,7 @@ python scripts/batch_extract.py "<原文件夹>"
 python3 scripts/batch_extract.py "<原文件夹>"
 ```
 
-脚本为本次任务创建独立临时目录并生成 `manifest.json`；扫描件会在普通文本提取为空时尝试 OCR。不要反复逐个调用相同提取命令。
+脚本为本次任务创建独立临时目录，并生成 `manifest.json`（含页级覆盖率、提取方式、自动跳过的既有审核报告列表，以及针对 SWIFT 报文自动生成的 `*.precheck.json` 候选字段行号索引与十进制定点辅助核算）。脚本按页检测空白页及“页眉有字、正文为扫描图”的混合页并自动触发免 Poppler 安全 OCR。`precheck` 仅用于加速定位原文与减少心算误差，**绝不替代全文阅读与条款适用条件核实**。不要反复逐个调用相同提取命令。
 
 单文件备用命令：
 
@@ -63,7 +64,7 @@ python3 scripts/batch_extract.py "<原文件夹>"
 python3 scripts/extract_pdf.py "<文件.pdf>" "<临时输出.txt>"
 ```
 
-必须检查提取状态、页数和字符数。内容为空、乱码或页数明显异常时，先修复提取或 OCR，或将无法读取的内容明确标记为“无法核实”，不能在缺页基础上臆测结论。
+必须检查退出码与 `manifest.json` 中的 `status`、`total_pages`、`ok_pages`、`failed_pages`、`visual_check_pages` 和 `coverage_ratio`。若脚本返回退出码 `2` 或存在 `failed_pages > 0`、`visual_check_pages` 非空，必须先核对对应 `visual_image` 页面或补齐原件，或将无法读取的内容明确标记为“无法核实”，不能在缺页基础上直接判“相符”。
 
 ## 执行流程
 
@@ -71,16 +72,22 @@ python3 scripts/extract_pdf.py "<文件.pdf>" "<临时输出.txt>"
 2. 列出收到的信用证和单据；只有文件身份、版本或对应关系会改变结论时才追问。
 3. 读取本机企业配置。配置与信用证冲突时，分别标注“信用证要求”和“企业政策”，不得把企业偏好冒充 ICC 规则。
 4. 一次提取并记录信用证字段、子条款编号、单据页码和关键原文；无法读取的内容标记为“无法核实”。
-5. 按审核框架检查基础信息、时间链、金额公差、运输保险、单据要求、主条款与附加条款（如 39A/44C/45A/46A 与 47A）交叉冲突、软条款、制裁与合规风险；交单审核须完成文件完整性、逐份审核和跨单据一致性矩阵。
+5. 按审核框架检查基础信息、时间链、金额公差、运输保险、单据要求、主条款与附加条款（如 39A/44C/45A/46A 与 47A）交叉冲突、软条款、制裁与合规风险，并严格对照“防误报守则”区分银行拒付级不符点与容忍项；交单审核须完成文件完整性、逐份审核和跨单据一致性矩阵。
 6. 每个问题写明：位置（尽量精确到 `46A-3`、`47A-5` 等子项）、原文或事实、问题性质、判断依据、可能后果、建议动作。
 7. 高风险和无法核实项排在前面。没有证据时不得推断银行资信、制裁命中、客户动机或单据事实。
 
 ## 报告交付与清理
 
-- 默认按用户本次要求或本机配置中的 `delivery.preferred_report_format`（`markdown` 或 `pdf`）与 `delivery.preferred_output_location` 生成报告。
-- 写入文件前先确认目标路径，不得删除或移动被审核原件。
-- 输出 PDF 时，使用 `scripts/generate_pdf_report.py` 生成报告；Markdown 仅在临时目录用于渲染，PDF 验证存在、可打开、页数与中文显示正常后清理临时文件。
-- 如果使用了批量提取脚本，完成后清理临时目录：
+- 默认按自包含 **HTML 审核报告** 交付（浏览器直接查阅，内置风险徽章与 A4 打印样式，可随时另存为 PDF）；若用户本次要求或本机配置 `delivery.preferred_report_format` 指定 `markdown` 或 `pdf`，按指定格式交付。
+- **HTML 命名规范**：`<国家>-<申请人简称>-信用证审核报告.html`（例如 `孟加拉-ABC-信用证审核报告.html`）。写入文件前确认目标路径（默认原文件所在文件夹或按本机配置 `delivery.preferred_output_location`），不得删除或移动被审核原件。
+- 使用 `scripts/generate_html_report.py` 生成 HTML；脚本默认先写入临时文件并执行内置质量门禁校验（正文隔离、中文字符、无占位符、关键核对表无整列空白、拦截脚本与外部资源），校验通过后再原子发布：
+
+```shell
+python3 scripts/generate_html_report.py "<临时报告.md>" --output-dir "<输出文件夹>" --country "<国家>" --applicant "<申请人简称>" --cleanup-manifest "<manifest.json>"
+```
+
+- 仅当用户明确要求 PDF 版本时，才使用 `scripts/generate_pdf_report.py` 导出 PDF；Markdown 仅在临时目录用于渲染，验证完成后清理临时文件。
+- 如未通过 `--cleanup-manifest` 联动清理，完成后手动清理批量提取临时目录：
 
 ```shell
 python3 scripts/batch_extract.py --cleanup "<manifest.json>"

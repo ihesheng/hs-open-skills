@@ -5,7 +5,7 @@
 | Skill | 用途 | 首次使用 |
 |---|---|---|
 | [`hs-customer-background-check-o`](https://github.com/ihesheng/hs-open-skills/tree/main/skills/hs-customer-background-check-o) 客户背景调查 | 收到询盘、主动开发或复查老客户时，核实公司主体，判断与你的产品是否匹配，查进口记录和历史供应商，梳理决策链和风险，给出 A/B/C 开发优先级和第一次沟通要点 | 引导建立产品卡 |
-| [`hs-lc-expert-o`](https://github.com/ihesheng/hs-open-skills/tree/main/skills/hs-lc-expert-o) 信用证审核 | 审核信用证草稿、SWIFT 报文及交单文件，依据 UCP600 和 ISBP821 识别软条款、不符点、期限、运输、保险、银行、单据和合规风险，支持批量 PDF/OCR 提取并输出 Markdown 或 PDF 报告 | 引导建立企业审证画像 |
+| [`hs-lc-expert-o`](https://github.com/ihesheng/hs-open-skills/tree/main/skills/hs-lc-expert-o) 信用证审核 | 审核信用证草稿、SWIFT 报文及交单文件，依据 UCP600 和 ISBP821 识别软条款、不符点、期限、运输、保险、银行、单据和合规风险，支持页级混合 PDF/OCR 提取、SWIFT 预检核算，默认输出自包含 HTML 审核报告（可选 Markdown 或 PDF） | 引导建立企业审证画像 |
 
 两个 Skill 都已移除特定企业、客户、银行、订单、本机路径和内部政策等私有信息。首次使用时，可在用户确认后把可复用的偏好（产品卡或审证画像）保存在用户自己的电脑上；不会把客户资料、调查结果、交易文件、账号、密码或密钥写入长期配置。
 
@@ -109,10 +109,10 @@ cp -R skills/hs-lc-expert-o ~/.codex/skills/
 
 ## 运行环境
 
-- 客户背景调查的全部脚本及信用证审核的 `scripts/profile_store.py` 只依赖 Python 标准库（建议 Python 3.9+）；如在信用证审核中启用批量 PDF/OCR 提取或 PDF 报告渲染，需 Python 3.10+ 及可选第三方依赖，详见 `skills/hs-lc-expert-o/references/runtime.md`，运行前可用 `scripts/check_environment.py` 自检。
+- 客户背景调查的全部脚本及信用证审核的 `scripts/profile_store.py` 只依赖 Python 标准库（建议 Python 3.9+）；信用证审核的默认 HTML 报告、免 Poppler 混合 PDF/OCR 提取与 SWIFT 预检需 Python 3.10+ 及基础依赖，详见 `skills/hs-lc-expert-o/references/runtime.md`，运行前可用 `scripts/check_environment.py` 自检。
 - `scripts/profile_store.py` 用于校验并保存本机的产品卡或审证画像；保存动作必须带 `--confirm`。
 - 客户背景调查的 `scripts/validate_input.py` 和 `scripts/background_report.py` 用于校验调查数据并生成报告。
-- 信用证审核的 `scripts/batch_extract.py`、`scripts/extract_pdf.py` 和 `scripts/generate_pdf_report.py` 用于批量提取 PDF/扫描件文本及生成 PDF 报告；不使用 PDF 工具时可直接输出 Markdown 报告。
+- 信用证审核的 `scripts/batch_extract.py`、`scripts/extract_pdf.py`、`scripts/precheck_lc.py`、`scripts/generate_html_report.py` 与 `scripts/report_validation.py` 用于页级混合提取、SWIFT 预检与自包含 HTML 报告生成（内置打印 / 另存为 PDF）；`scripts/generate_pdf_report.py` 仅在明确需要直接导出 PDF 时按需使用。
 - ChatGPT 等不能直接运行本地脚本的平台仍可按 `SKILL.md` 执行，但需人工保存配置并核对输出，报告中注明“未执行脚本校验”。
 - 带有 `VERSION` 和 `CHANGELOG.md` 的 Skill，版本和更新内容以其中的记录为准。
 
