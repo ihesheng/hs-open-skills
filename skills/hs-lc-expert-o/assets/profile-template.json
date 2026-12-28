@@ -36,7 +36,7 @@
     "mandatory_manual_review_triggers": []
   },
   "delivery": {
-    "preferred_report_format": "markdown",
+    "preferred_report_format": "html",
     "preferred_output_location": "ask_each_time"
   }
 }
