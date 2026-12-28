@@ -5,7 +5,7 @@
 | Skill | 用途 | 首次使用 |
 |---|---|---|
 | [`hs-customer-background-check-o`](https://github.com/ihesheng/hs-open-skills/tree/main/skills/hs-customer-background-check-o) 客户背景调查 | 收到询盘、主动开发或复查老客户时，核实公司主体，判断与你的产品是否匹配，查进口记录和历史供应商，梳理决策链和风险，给出 A/B/C 开发优先级和第一次沟通要点 | 引导建立产品卡 |
-| [`lc-expert-o`](https://github.com/ihesheng/hs-open-skills/tree/main/skills/lc-expert-o) 信用证审核 | 审核信用证草稿及交单文件，识别软条款、不符点、期限、运输、保险、银行、单据和合规风险，给出可执行的改证或改单建议 | 引导建立企业审证画像 |
+| [`hs-lc-expert-o`](https://github.com/ihesheng/hs-open-skills/tree/main/skills/hs-lc-expert-o) 信用证审核 | 审核信用证草稿、SWIFT 报文及交单文件，依据 UCP600 和 ISBP821 识别软条款、不符点、期限、运输、保险、银行、单据和合规风险，支持批量 PDF/OCR 提取并输出 Markdown 或 PDF 报告 | 引导建立企业审证画像 |
 
 两个 Skill 都已移除特定企业、客户、银行、订单、本机路径和内部政策等私有信息。首次使用时，可在用户确认后把可复用的偏好（产品卡或审证画像）保存在用户自己的电脑上；不会把客户资料、调查结果、交易文件、账号、密码或密钥写入长期配置。
 
@@ -20,7 +20,7 @@
 
 ## 方法一：使用 npx 安装
 
-适用于支持 [`skills` CLI](https://github.com/vercel-labs/skills) 的本地 Agent，例如 Claude Code 和 Codex。需要先安装 Node.js。下面以客户背景调查为例；安装信用证审核时，把 Skill 名换成 `lc-expert-o`。
+适用于支持 [`skills` CLI](https://github.com/vercel-labs/skills) 的本地 Agent，例如 Claude Code 和 Codex。需要先安装 Node.js。下面以客户背景调查为例；安装信用证审核时，把 Skill 名换成 `hs-lc-expert-o`。
 
 交互式安装：
 
@@ -60,7 +60,7 @@ Claude Code 全局安装：
 ```bash
 mkdir -p ~/.claude/skills
 cp -R skills/hs-customer-background-check-o ~/.claude/skills/
-cp -R skills/lc-expert-o ~/.claude/skills/
+cp -R skills/hs-lc-expert-o ~/.claude/skills/
 ```
 
 Codex 全局安装：
@@ -68,7 +68,7 @@ Codex 全局安装：
 ```bash
 mkdir -p ~/.codex/skills
 cp -R skills/hs-customer-background-check-o ~/.codex/skills/
-cp -R skills/lc-expert-o ~/.codex/skills/
+cp -R skills/hs-lc-expert-o ~/.codex/skills/
 ```
 
 只需要其中一个 Skill 时，只复制对应的文件夹。详细步骤及豆包工作、WorkBuddy、ChatGPT 的使用方式见：[跨平台安装与使用指引](docs/INSTALL.md)。
@@ -78,7 +78,7 @@ cp -R skills/lc-expert-o ~/.codex/skills/
 豆包工作和 WorkBuddy 可下载 ZIP，再从客户端的技能页面上传：
 
 - 客户背景调查：[`hs-customer-background-check-o.zip`](https://github.com/ihesheng/hs-open-skills/raw/refs/heads/main/packages/hs-customer-background-check-o.zip)
-- 信用证审核：[`lc-expert-o.zip`](https://github.com/ihesheng/hs-open-skills/raw/refs/heads/main/packages/lc-expert-o.zip)
+- 信用证审核：[`hs-lc-expert-o.zip`](https://github.com/ihesheng/hs-open-skills/raw/refs/heads/main/packages/hs-lc-expert-o.zip)
 
 ## 首次使用
 
@@ -109,9 +109,10 @@ cp -R skills/lc-expert-o ~/.codex/skills/
 
 ## 运行环境
 
-- Skill 脚本只依赖 Python 标准库，建议 Python 3.9 或更高版本。
+- 客户背景调查的全部脚本及信用证审核的 `scripts/profile_store.py` 只依赖 Python 标准库（建议 Python 3.9+）；如在信用证审核中启用批量 PDF/OCR 提取或 PDF 报告渲染，需 Python 3.10+ 及可选第三方依赖，详见 `skills/hs-lc-expert-o/references/runtime.md`，运行前可用 `scripts/check_environment.py` 自检。
 - `scripts/profile_store.py` 用于校验并保存本机的产品卡或审证画像；保存动作必须带 `--confirm`。
 - 客户背景调查的 `scripts/validate_input.py` 和 `scripts/background_report.py` 用于校验调查数据并生成报告。
+- 信用证审核的 `scripts/batch_extract.py`、`scripts/extract_pdf.py` 和 `scripts/generate_pdf_report.py` 用于批量提取 PDF/扫描件文本及生成 PDF 报告；不使用 PDF 工具时可直接输出 Markdown 报告。
 - ChatGPT 等不能直接运行本地脚本的平台仍可按 `SKILL.md` 执行，但需人工保存配置并核对输出，报告中注明“未执行脚本校验”。
 - 带有 `VERSION` 和 `CHANGELOG.md` 的 Skill，版本和更新内容以其中的记录为准。
 
