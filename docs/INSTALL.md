@@ -5,7 +5,7 @@
 | Skill | `<skill-name>` | 说明文件 |
 |---|---|---|
 | 客户背景调查 | `hs-customer-background-check-o` | [`SKILL.md`](https://github.com/ihesheng/hs-open-skills/blob/main/skills/hs-customer-background-check-o/SKILL.md) |
-| 信用证审核 | `lc-expert-o` | [`SKILL.md`](https://github.com/ihesheng/hs-open-skills/blob/main/skills/lc-expert-o/SKILL.md) |
+| 信用证审核 | `hs-lc-expert-o` | [`SKILL.md`](https://github.com/ihesheng/hs-open-skills/blob/main/skills/hs-lc-expert-o/SKILL.md) |
 
 安装前建议先查看对应的 `SKILL.md` 和 `scripts/`。
 
@@ -107,7 +107,7 @@ cp -R skills/<skill-name> .codex/skills/
 
 ## 3. 豆包工作
 
-1. 下载对应的 ZIP：[客户背景调查](https://github.com/ihesheng/hs-open-skills/raw/refs/heads/main/packages/hs-customer-background-check-o.zip)、[信用证审核](https://github.com/ihesheng/hs-open-skills/raw/refs/heads/main/packages/lc-expert-o.zip)。
+1. 下载对应的 ZIP：[客户背景调查](https://github.com/ihesheng/hs-open-skills/raw/refs/heads/main/packages/hs-customer-background-check-o.zip)、[信用证审核](https://github.com/ihesheng/hs-open-skills/raw/refs/heads/main/packages/hs-lc-expert-o.zip)。
 2. 在豆包工作左侧进入“插件 · 技能 · 伙伴”。
 3. 切换到“技能”，点击“添加” → “上传技能”。
 4. 选择 ZIP，按页面提示完成导入。
